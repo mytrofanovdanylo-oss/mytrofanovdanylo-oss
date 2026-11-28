@@ -15,75 +15,23 @@
   const STORAGE_KEY = `krok1_pharmacy_progress_${playerId}`;
   const SESSION_KEY = `krok1_pharmacy_active_session_${playerId}`;
 
-  // 8 предметів КРОК 1 ("Фармація")
-  const SUBJECTS = [
-    { id: "pharmacology", name: "Фармакологія" },
-    { id: "analytical_chem", name: "Аналітична хімія" },
-    { id: "organic_chem", name: "Органічна хімія" },
-    { id: "biochemistry", name: "Біологічна хімія" },
-    { id: "physiology", name: "Фізіологія з основами анатомії" },
-    { id: "microbiology", name: "Мікробіологія" },
-    { id: "pathophysiology", name: "Патофізіологія" },
-    { id: "botany_pharmacognosy", name: "Ботаніка та фармакогнозія" },
-  ];
+  // Предмети формуються автоматично з файлу tests.js: один об'єкт у TESTS = один предмет.
+  // Показуються лише ті предмети, які є в базі.
+  const SUBJECTS = [];
 
-  // Мапінг назв/slug-ів предметів із tests.js у внутрішні id предметів
-  const SUBJECT_ALIASES = {
-    pharmacology: "pharmacology",
-    farmakologiya: "pharmacology",
-    "фармакологія": "pharmacology",
-
-    analytical_chem: "analytical_chem",
-    "analytical-chem": "analytical_chem",
-    "analitychna-khimiya": "analytical_chem",
-    analitychna_khimiya: "analytical_chem",
-    "аналітична хімія": "analytical_chem",
-
-    organic_chem: "organic_chem",
-    "organic-chem": "organic_chem",
-    "organichna-khimiya": "organic_chem",
-    organichna_khimiya: "organic_chem",
-    "органічна хімія": "organic_chem",
-
-    biochemistry: "biochemistry",
-    "biologichna-khimiya": "biochemistry",
-    biologichna_khimiya: "biochemistry",
-    biokhimiya: "biochemistry",
-    "біологічна хімія": "biochemistry",
-    "біохімія": "biochemistry",
-
-    physiology: "physiology",
-    "fiziologiya": "physiology",
-    "fiziologiya-z-osnovamy-anatomiyi": "physiology",
-    "фізіологія": "physiology",
-    "фізіологія з основами анатомії": "physiology",
-
-    microbiology: "microbiology",
-    mikrobiologiya: "microbiology",
-    "мікробіологія": "microbiology",
-
-    pathophysiology: "pathophysiology",
-    patofiziologiya: "pathophysiology",
-    "патофізіологія": "pathophysiology",
-
-    botany_pharmacognosy: "botany_pharmacognosy",
-    "botany-pharmacognosy": "botany_pharmacognosy",
-    "botanika-ta-farmakognoziya": "botany_pharmacognosy",
-    botanika_ta_farmakognoziya: "botany_pharmacognosy",
-    botanika: "botany_pharmacognosy",
-    farmakognoziya: "botany_pharmacognosy",
-    "ботаніка та фармакогнозія": "botany_pharmacognosy",
-  };
+  // "Фармакологія. № 3346–3617" -> "Фармакологія"
+  function cleanTitle(title) {
+    return String(title || "").replace(/[\s.,;:–-]*№.*$/, "").trim() || String(title || "");
+  }
 
   function normalizeSubjectId(rawSubject) {
-    if (!rawSubject) return "pharmacology";
-    const key = String(rawSubject).trim().toLowerCase();
-    if (SUBJECT_ALIASES[key]) return SUBJECT_ALIASES[key];
+    return String(rawSubject ?? "").trim();
+  }
 
-    const byName = SUBJECTS.find(
-      (s) => s.id.toLowerCase() === key || s.name.toLowerCase() === key
-    );
-    return byName ? byName.id : key;
+  function registerSubject(id, name) {
+    if (!SUBJECTS.some((s) => s.id === id)) {
+      SUBJECTS.push({ id, name: cleanTitle(name) || id });
+    }
   }
 
   // Перетворює варіанти відповідей (масив або об'єкт) у словник { A: "...", B: "...", ... }
@@ -153,7 +101,8 @@
     return { options: optionsMap, correct: correctKey };
   }
 
-  // Нормалізуємо базу запитань із data/tests.js (підтримка масиву категорій із questions, плоского масиву або словника)
+  // Нормалізуємо базу запитань із tests.js.
+  // Формат: [{ id, title, questions: [...] }, ...] (також підтримується словник { id: [...] })
   function getRawQuestions() {
     const raw =
       window.TESTS ||
@@ -162,67 +111,44 @@
       (typeof TESTS !== "undefined" ? TESTS : null) ||
       [];
 
+    const merged = [];
+
+    const addQuestions = (subjId, items) => {
+      items.forEach((qItem, qIdx) => {
+        merged.push({
+          ...qItem,
+          id: qItem.id ?? String(qIdx + 1),
+          subjectId: subjId,
+        });
+      });
+    };
+
     if (Array.isArray(raw)) {
-      const merged = [];
-      raw.forEach((entry, entryIdx) => {
-        if (!entry || typeof entry !== "object") return;
-
-        // Формат із вашого tests.js: [{ id: "farmakologiya", title: "...", questions: [...] }, ...]
-        if (Array.isArray(entry.questions)) {
-          const subjId = normalizeSubjectId(entry.id || entry.subjectId || entry.subject || entry.title);
-          entry.questions.forEach((qItem, qIdx) => {
-            merged.push({
-              ...qItem,
-              id: qItem.id ?? `${subjId}_${qIdx + 1}`,
-              subjectId: normalizeSubjectId(qItem.subjectId || qItem.subject || subjId),
-            });
-          });
-        } else {
-          // Плоский масив запитань
-          merged.push({
-            ...entry,
-            id: entry.id ?? entryIdx + 1,
-            subjectId: normalizeSubjectId(entry.subjectId || entry.subject),
-          });
-        }
+      raw.forEach((entry) => {
+        if (!entry || typeof entry !== "object" || !Array.isArray(entry.questions)) return;
+        if (entry.questions.length === 0) return;
+        const subjId = normalizeSubjectId(entry.id || entry.title);
+        registerSubject(subjId, entry.title || entry.id);
+        addQuestions(subjId, entry.questions);
       });
-      return merged;
+    } else if (raw && typeof raw === "object") {
+      Object.entries(raw).forEach(([key, items]) => {
+        const list = Array.isArray(items) ? items : items && items.questions;
+        if (!Array.isArray(list) || list.length === 0) return;
+        const subjId = normalizeSubjectId(key);
+        registerSubject(subjId, (items && items.title) || key);
+        addQuestions(subjId, list);
+      });
     }
 
-    // Якщо в data/tests.js об'єкт вигляду { pharmacology: [...], analytical_chem: [...] }
-    if (raw && typeof raw === "object") {
-      const merged = [];
-      Object.entries(raw).forEach(([subjectKey, items]) => {
-        const subjId = normalizeSubjectId(subjectKey);
-        if (Array.isArray(items)) {
-          items.forEach((item, idx) => {
-            merged.push({
-              ...item,
-              id: item.id ?? `${subjId}_${idx + 1}`,
-              subjectId: normalizeSubjectId(item.subjectId || item.subject || subjId),
-            });
-          });
-        } else if (items && Array.isArray(items.questions)) {
-          items.questions.forEach((item, idx) => {
-            merged.push({
-              ...item,
-              id: item.id ?? `${subjId}_${idx + 1}`,
-              subjectId: normalizeSubjectId(item.subjectId || item.subject || subjId),
-            });
-          });
-        }
-      });
-      return merged;
-    }
-
-    return [];
+    return merged;
   }
 
   const ALL_QUESTIONS = getRawQuestions().map((q, idx) => {
     const { options, correct } = normalizeOptionsAndCorrect(q);
     return {
       id: String(q.id ?? idx + 1),
-      subjectId: normalizeSubjectId(q.subjectId || q.subject),
+      subjectId: q.subjectId,
       question: q.q || q.question || q.text || "",
       options,
       correct,
@@ -253,6 +179,15 @@
     };
   }
 
+  // Залишає лише статистику предметів, які є в поточній базі
+  function pickKnown(bySubject) {
+    const res = {};
+    SUBJECTS.forEach((s) => {
+      if (bySubject && bySubject[s.id]) res[s.id] = bySubject[s.id];
+    });
+    return res;
+  }
+
   let cachedStats = null;
 
   function loadStatsSync() {
@@ -268,7 +203,7 @@
       cachedStats = {
         ...base,
         ...parsed,
-        bySubject: { ...base.bySubject, ...(parsed.bySubject || {}) },
+        bySubject: { ...base.bySubject, ...pickKnown(parsed.bySubject) },
         history: Array.isArray(parsed.history) ? parsed.history : [],
       };
       return cachedStats;
@@ -313,7 +248,7 @@
             cachedStats = {
               ...base,
               ...cloudStats,
-              bySubject: { ...base.bySubject, ...(cloudStats.bySubject || {}) },
+              bySubject: { ...base.bySubject, ...pickKnown(cloudStats.bySubject) },
               history: Array.isArray(cloudStats.history) ? cloudStats.history : [],
             };
             localStorage.setItem(STORAGE_KEY, JSON.stringify(cachedStats));
@@ -347,6 +282,13 @@
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.questionIds) || parsed.questionIds.length === 0) {
+        return null;
+      }
+      // Ігноруємо збережену гру, якщо її предмета більше немає в базі
+      if (parsed.mode === "single" && !SUBJECTS.some((s) => s.id === parsed.subjectId)) {
+        return null;
+      }
+      if (!parsed.questionIds.every((cid) => findQuestionByCompositeId(String(cid)))) {
         return null;
       }
       return parsed;
@@ -478,7 +420,7 @@
         </button>
       </section>
 
-      <h2 class="section-title">Оберіть один із 8 предметів:</h2>
+      <h2 class="section-title">Оберіть предмет (${SUBJECTS.length}):</h2>
       <section class="subjects-grid">
         ${subjectsHtml}
       </section>
