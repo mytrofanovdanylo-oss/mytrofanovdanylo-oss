@@ -1,11 +1,11 @@
 :root{
-  --bg:#f3f7f6; --surface:#fff; --text:#16282a; --muted:#5b7073;
-  --line:#d3e0de; --accent:#0b6e69; --accent-ink:#fff;
-  --ok:#1f7a45; --ok-bg:#e3f4e9; --bad:#b3261e; --bad-bg:#fbe7e5;
+  --bg:#f2f2f2; --surface:#fff; --text:#111; --muted:#666;
+  --line:#cfcfcf; --accent:#000; --accent-ink:#fff;
+  --ok:#000; --ok-bg:#e6e6e6; --bad:#000; --bad-bg:#fff;
 }
 @media (prefers-color-scheme:dark){
-  :root{--bg:#0f1c1d;--surface:#162a2c;--text:#e6f0ef;--muted:#93aaac;--line:#28403f;
-  --accent:#4fc3bb;--accent-ink:#06201f;--ok:#6fd19a;--ok-bg:#15352a;--bad:#ff8f86;--bad-bg:#3a1b19}
+  :root{--bg:#0d0d0d;--surface:#1a1a1a;--text:#f2f2f2;--muted:#9a9a9a;--line:#3a3a3a;
+  --accent:#fff;--accent-ink:#000;--ok:#fff;--ok-bg:#2e2e2e;--bad:#fff;--bad-bg:#1a1a1a}
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -32,13 +32,19 @@ h2{font-size:1.25rem;margin:0 0 14px}
 .opt b{min-width:1.4em;color:var(--muted)}
 .opt:hover:not(:disabled){border-color:var(--accent)}
 .opt.sel{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.opt.ok{background:var(--ok-bg);border-color:var(--ok)}
-.opt.bad{background:var(--bad-bg);border-color:var(--bad)}
+.opt.ok{background:var(--ok-bg);border:2px solid var(--ok);font-weight:600}
+.opt.ok::after{content:"✓";margin-left:auto;font-weight:700}
+.opt.bad{background:var(--bad-bg);border:2px dashed var(--bad)}
+.opt.bad span{text-decoration:line-through}
+.opt.bad::after{content:"✗";margin-left:auto;font-weight:700}
 .expl{border-left:4px solid var(--accent);padding:6px 14px;margin:14px 0;background:var(--surface)}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+#act{gap:14px;margin-top:28px}
+#act .btn{flex:1 1 180px;min-height:64px;padding:18px 26px;font-size:1.25rem;font-weight:600;border-width:2px;text-align:center}
 .score{font-size:2.6rem;font-weight:700;color:var(--accent);margin:6px 0}
 .tag{font-size:.85rem;color:var(--muted)}
 .rev-q{font-weight:600;margin:0 0 6px}
-.mark-ok{color:var(--ok)} .mark-bad{color:var(--bad)}
+.mark-ok::before{content:"✓ "} .mark-bad::before{content:"✗ "}
+.mark-ok{font-weight:700} .mark-bad{text-decoration:line-through;text-decoration-thickness:1px}
 label.chk{display:flex;gap:8px;align-items:center;margin:8px 0;cursor:pointer}
 @media (prefers-reduced-motion:no-preference){.bar>i{transition:width .25s}}
