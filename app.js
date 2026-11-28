@@ -173,6 +173,19 @@
     return merged;
   }
 
+  // Органічна хімія: для питань починаючи з № 1741 картинки лежать у папці img1, а не img.
+  const ORGANIC_SUBJECT_ID = "organichna-khimiya-1178-2011";
+  const ORGANIC_IMG1_FROM = 1741;
+
+  function resolveImageSrc(src, subjectId) {
+    const str = String(src ?? "");
+    if (subjectId !== ORGANIC_SUBJECT_ID) return str;
+    // Номер питання береться з імені файлу: img/org1741_q1.png -> 1741
+    const m = str.match(/^(?:\.\/)?img\/(org(\d+)_[^/]*)$/);
+    if (m && Number(m[2]) >= ORGANIC_IMG1_FROM) return `img1/${m[1]}`;
+    return str;
+  }
+
   const ALL_QUESTIONS = getRawQuestions().map((q, idx) => {
     const { options, correct, optionImages } = normalizeOptionsAndCorrect(q);
     return {
@@ -182,8 +195,12 @@
       options,
       correct,
       explanation: q.explanation || q.exp || q.comment || "",
-      images: Array.isArray(q.images) ? q.images : q.image || q.img ? [q.image || q.img] : [],
-      optionImages,
+      images: (Array.isArray(q.images) ? q.images : q.image || q.img ? [q.image || q.img] : []).map((src) =>
+        resolveImageSrc(src, q.subjectId)
+      ),
+      optionImages: Object.fromEntries(
+        Object.entries(optionImages).map(([k, src]) => [k, resolveImageSrc(src, q.subjectId)])
+      ),
     };
   });
 
