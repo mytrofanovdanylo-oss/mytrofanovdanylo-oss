@@ -27,7 +27,133 @@
     { id: "botany_pharmacognosy", name: "Ботаніка та фармакогнозія" },
   ];
 
-  // Нормалізуємо базу запитань із data/tests.js (підтримка різних форматів змінної)
+  // Мапінг назв/slug-ів предметів із tests.js у внутрішні id предметів
+  const SUBJECT_ALIASES = {
+    pharmacology: "pharmacology",
+    farmakologiya: "pharmacology",
+    "фармакологія": "pharmacology",
+
+    analytical_chem: "analytical_chem",
+    "analytical-chem": "analytical_chem",
+    "analitychna-khimiya": "analytical_chem",
+    analitychna_khimiya: "analytical_chem",
+    "аналітична хімія": "analytical_chem",
+
+    organic_chem: "organic_chem",
+    "organic-chem": "organic_chem",
+    "organichna-khimiya": "organic_chem",
+    organichna_khimiya: "organic_chem",
+    "органічна хімія": "organic_chem",
+
+    biochemistry: "biochemistry",
+    "biologichna-khimiya": "biochemistry",
+    biologichna_khimiya: "biochemistry",
+    biokhimiya: "biochemistry",
+    "біологічна хімія": "biochemistry",
+    "біохімія": "biochemistry",
+
+    physiology: "physiology",
+    "fiziologiya": "physiology",
+    "fiziologiya-z-osnovamy-anatomiyi": "physiology",
+    "фізіологія": "physiology",
+    "фізіологія з основами анатомії": "physiology",
+
+    microbiology: "microbiology",
+    mikrobiologiya: "microbiology",
+    "мікробіологія": "microbiology",
+
+    pathophysiology: "pathophysiology",
+    patofiziologiya: "pathophysiology",
+    "патофізіологія": "pathophysiology",
+
+    botany_pharmacognosy: "botany_pharmacognosy",
+    "botany-pharmacognosy": "botany_pharmacognosy",
+    "botanika-ta-farmakognoziya": "botany_pharmacognosy",
+    botanika_ta_farmakognoziya: "botany_pharmacognosy",
+    botanika: "botany_pharmacognosy",
+    farmakognoziya: "botany_pharmacognosy",
+    "ботаніка та фармакогнозія": "botany_pharmacognosy",
+  };
+
+  function normalizeSubjectId(rawSubject) {
+    if (!rawSubject) return "pharmacology";
+    const key = String(rawSubject).trim().toLowerCase();
+    if (SUBJECT_ALIASES[key]) return SUBJECT_ALIASES[key];
+
+    const byName = SUBJECTS.find(
+      (s) => s.id.toLowerCase() === key || s.name.toLowerCase() === key
+    );
+    return byName ? byName.id : key;
+  }
+
+  // Перетворює варіанти відповідей (масив або об'єкт) у словник { A: "...", B: "...", ... }
+  // та визначає правильний ключ ("A", "B", ...) навіть якщо у базі вказано індекс (0, 1...) або текст відповіді
+  function normalizeOptionsAndCorrect(rawItem) {
+    const rawOptions = rawItem.options || rawItem.answers || rawItem.variants || [];
+    const rawCorrect =
+      rawItem.correct !== undefined
+        ? rawItem.correct
+        : rawItem.answer !== undefined
+        ? rawItem.answer
+        : rawItem.correctAnswer !== undefined
+        ? rawItem.correctAnswer
+        : rawItem.right !== undefined
+        ? rawItem.right
+        : 0;
+
+    const letters = ["A", "B", "C", "D", "E", "F"];
+    const optionsMap = {};
+    let correctKey = "";
+
+    if (Array.isArray(rawOptions)) {
+      rawOptions.forEach((optText, i) => {
+        const key = letters[i] || String(i + 1);
+        optionsMap[key] = String(optText);
+      });
+
+      if (typeof rawCorrect === "number") {
+        correctKey = letters[rawCorrect] || String(rawCorrect + 1);
+      } else if (typeof rawCorrect === "string") {
+        const trimmed = rawCorrect.trim();
+        if (/^\d+$/.test(trimmed)) {
+          const idx = Number(trimmed);
+          correctKey = letters[idx] || String(idx + 1);
+        } else if (optionsMap[trimmed.toUpperCase()]) {
+          correctKey = trimmed.toUpperCase();
+        } else {
+          const foundEntry = Object.entries(optionsMap).find(
+            ([, val]) => val.trim() === trimmed
+          );
+          correctKey = foundEntry ? foundEntry[0] : "A";
+        }
+      }
+    } else if (rawOptions && typeof rawOptions === "object") {
+      Object.entries(rawOptions).forEach(([k, v]) => {
+        optionsMap[String(k)] = String(v);
+      });
+
+      if (typeof rawCorrect === "number") {
+        const keys = Object.keys(optionsMap);
+        correctKey = keys[rawCorrect] || "A";
+      } else {
+        const trimmed = String(rawCorrect).trim();
+        if (optionsMap[trimmed] !== undefined) {
+          correctKey = trimmed;
+        } else if (optionsMap[trimmed.toUpperCase()] !== undefined) {
+          correctKey = trimmed.toUpperCase();
+        } else {
+          const foundEntry = Object.entries(optionsMap).find(
+            ([, val]) => val.trim() === trimmed
+          );
+          correctKey = foundEntry ? foundEntry[0] : Object.keys(optionsMap)[0] || "A";
+        }
+      }
+    }
+
+    return { options: optionsMap, correct: correctKey };
+  }
+
+  // Нормалізуємо базу запитань із data/tests.js (підтримка масиву категорій із questions, плоского масиву або словника)
   function getRawQuestions() {
     const raw =
       window.TESTS ||
@@ -36,18 +162,52 @@
       (typeof TESTS !== "undefined" ? TESTS : null) ||
       [];
 
-    if (Array.isArray(raw)) return raw;
+    if (Array.isArray(raw)) {
+      const merged = [];
+      raw.forEach((entry, entryIdx) => {
+        if (!entry || typeof entry !== "object") return;
+
+        // Формат із вашого tests.js: [{ id: "farmakologiya", title: "...", questions: [...] }, ...]
+        if (Array.isArray(entry.questions)) {
+          const subjId = normalizeSubjectId(entry.id || entry.subjectId || entry.subject || entry.title);
+          entry.questions.forEach((qItem, qIdx) => {
+            merged.push({
+              ...qItem,
+              id: qItem.id ?? `${subjId}_${qIdx + 1}`,
+              subjectId: normalizeSubjectId(qItem.subjectId || qItem.subject || subjId),
+            });
+          });
+        } else {
+          // Плоский масив запитань
+          merged.push({
+            ...entry,
+            id: entry.id ?? entryIdx + 1,
+            subjectId: normalizeSubjectId(entry.subjectId || entry.subject),
+          });
+        }
+      });
+      return merged;
+    }
 
     // Якщо в data/tests.js об'єкт вигляду { pharmacology: [...], analytical_chem: [...] }
     if (raw && typeof raw === "object") {
       const merged = [];
       Object.entries(raw).forEach(([subjectKey, items]) => {
+        const subjId = normalizeSubjectId(subjectKey);
         if (Array.isArray(items)) {
           items.forEach((item, idx) => {
             merged.push({
               ...item,
-              id: item.id ?? `${subjectKey}_${idx + 1}`,
-              subjectId: item.subjectId || item.subject || subjectKey,
+              id: item.id ?? `${subjId}_${idx + 1}`,
+              subjectId: normalizeSubjectId(item.subjectId || item.subject || subjId),
+            });
+          });
+        } else if (items && Array.isArray(items.questions)) {
+          items.questions.forEach((item, idx) => {
+            merged.push({
+              ...item,
+              id: item.id ?? `${subjId}_${idx + 1}`,
+              subjectId: normalizeSubjectId(item.subjectId || item.subject || subjId),
             });
           });
         }
@@ -58,15 +218,18 @@
     return [];
   }
 
-  const ALL_QUESTIONS = getRawQuestions().map((q, idx) => ({
-    id: String(q.id ?? idx + 1),
-    subjectId: q.subjectId || q.subject || "pharmacology",
-    question: q.question || q.text || "",
-    options: q.options || q.answers || {},
-    correct: q.correct || q.answer || "",
-    explanation: q.explanation || "",
-    image: q.image || null,
-  }));
+  const ALL_QUESTIONS = getRawQuestions().map((q, idx) => {
+    const { options, correct } = normalizeOptionsAndCorrect(q);
+    return {
+      id: String(q.id ?? idx + 1),
+      subjectId: normalizeSubjectId(q.subjectId || q.subject),
+      question: q.q || q.question || q.text || "",
+      options,
+      correct,
+      explanation: q.explanation || q.exp || q.comment || "",
+      image: q.image || q.img || null,
+    };
+  });
 
   function getSubjectName(subjectId) {
     return SUBJECTS.find((s) => s.id === subjectId)?.name || subjectId;
@@ -142,7 +305,6 @@
         try {
           const cloudStats = JSON.parse(value);
           const localStats = loadStatsSync();
-          // Беремо свіжішу або повнішу версію прогресу
           if (
             (cloudStats.updatedAt || 0) > (localStats.updatedAt || 0) ||
             (cloudStats.totalAnswered || 0) > (localStats.totalAnswered || 0)
@@ -228,6 +390,17 @@
         ? Math.round((stats.totalCorrect / stats.totalAnswered) * 100)
         : 0;
 
+    const dbWarningHtml =
+      ALL_QUESTIONS.length === 0
+        ? `
+      <div class="card" style="border-color: var(--err); color: var(--err);">
+        <strong>⚠️ Базу тестів не завантажено</strong>
+        <div class="muted" style="margin-top: 4px; color: var(--text);">
+          Перевірте, чи файл <code>tests.js</code> знаходиться у правильній теці та не містить обірваного рядка у кінці файлу (має закінчуватися на <code>];</code>).
+        </div>
+      </div>`
+        : "";
+
     const resumeHtml = savedSession
       ? `
       <div class="card resume-card">
@@ -284,6 +457,8 @@
         : "";
 
     appEl.innerHTML = `
+      ${dbWarningHtml}
+
       <section class="card stats-summary">
         <div>
           <div class="muted">Загальний прогрес гравця (${escapeHtml(playerName)})</div>
@@ -352,7 +527,7 @@
         : ALL_QUESTIONS.filter((q) => q.subjectId === subjectId);
 
     if (pool.length === 0) {
-      alert("Для цього розділу у data/tests.js ще немає запитань.");
+      alert("Для цього розділу у базі тестів ще немає запитань.");
       return;
     }
 
@@ -373,7 +548,9 @@
   }
 
   function findQuestionByCompositeId(compositeId) {
-    const [subj, id] = compositeId.split("::");
+    const sepIndex = compositeId.indexOf("::");
+    const subj = compositeId.slice(0, sepIndex);
+    const id = compositeId.slice(sepIndex + 2);
     return ALL_QUESTIONS.find((q) => q.subjectId === subj && q.id === id) || null;
   }
 

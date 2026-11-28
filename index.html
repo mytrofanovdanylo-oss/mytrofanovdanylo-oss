@@ -17,7 +17,8 @@
 
   <footer class="foot">Тренувальні тести для підготовки · Прогрес зберігається автоматично</footer>
 
-  <script src="data/tests.js"></script>
-  <script src="app.js"></script>
+  <!-- Підтримка обох варіантів розміщення tests.js: у теці data/ або в корені поруч з index.html -->
+  <script src="data/tests.js" onerror="var s=document.createElement('script');s.src='tests.js';document.head.appendChild(s);"></script>
+  <script src="app.js" defer></script>
 </body>
 </html>
