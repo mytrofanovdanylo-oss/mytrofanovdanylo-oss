@@ -24753,7 +24753,7 @@ const TESTS = [
      "",
      ""
     ],
-    "answer": 2,
+    "answer": 3,
     "optionImages": [
      "img/org1796_E.png",
      "img/org1796_B.png",
