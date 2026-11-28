@@ -481,3 +481,26 @@ main#app {
   height: 100%;
   background: currentColor;
 }
+
+/* Навігація між питаннями */
+.quiz-nav {
+  display: flex;
+  gap: 8px;
+}
+
+.quiz-nav .btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.answer-note {
+  margin-bottom: 12px;
+}
+
+.option-btn.correct.selected {
+  box-shadow: 0 0 0 2px var(--ok);
+}
+
+.option-btn.incorrect.selected {
+  box-shadow: 0 0 0 2px var(--err);
+}
