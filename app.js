@@ -578,6 +578,7 @@
     document.getElementById("btn-resume")?.addEventListener("click", () => {
       const restored = loadActiveSession();
       if (restored) {
+        upgradeSession(restored);
         activeSession = restored;
         renderQuestion();
       }
@@ -646,10 +647,12 @@
       currentIndex: 0,
       score: 0,
       streak: 0,
-      answeredCurrent: false,
-      chosenKey: null,
       showAnswers,
+      answers: {}, // "предмет::номер" -> обраний варіант
       results: {}, // "предмет::номер" -> true (правильно) / false (помилка)
+      order: [],
+      locked: [],
+      legacyScore: 0,
     };
 
     saveActiveSession(activeSession);
@@ -661,6 +664,80 @@
     const subj = compositeId.slice(0, sepIndex);
     const id = compositeId.slice(sepIndex + 2);
     return ALL_QUESTIONS.find((q) => q.subjectId === subj && q.id === id) || null;
+  }
+
+  // --- Облік відповідей ---
+  // answers: обраний зараз варіант; results: чи зараховано питання як правильне.
+  // З показом відповідей зараховується перша спроба, без показу — останній вибір.
+
+  // Доповнює ігри, збережені попередніми версіями застосунку
+  function upgradeSession(session) {
+    if (session.answers) return;
+    session.answers = {};
+    session.results = session.results || {};
+    const current = session.questionIds[session.currentIndex];
+    if (session.answeredCurrent) session.answers[current] = session.chosenKey;
+
+    // Відповіді, про які стара версія не зберегла подробиць: їх не можна змінювати
+    const passedCount = session.currentIndex + (session.answeredCurrent ? 1 : 0);
+    session.locked = session.questionIds.slice(0, passedCount).filter((cid) => !(cid in session.results));
+    const knownCorrect = Object.values(session.results).filter(Boolean).length;
+    session.legacyScore = Math.max(0, session.score - knownCorrect);
+    session.order = Object.keys(session.results);
+  }
+
+  // Серії правильних відповідей у порядку, в якому на питання відповідали вперше
+  function getStreaks(session) {
+    let current = 0;
+    let best = 0;
+    session.order.forEach((cid) => {
+      current = session.results[cid] ? current + 1 : 0;
+      best = Math.max(best, current);
+    });
+    return { current, best };
+  }
+
+  function selectAnswer(compositeId, q, chosen) {
+    const session = activeSession;
+    if (session.locked.includes(compositeId) || session.answers[compositeId] === chosen) return;
+
+    const reveal = session.showAnswers !== false;
+    const isFirst = !(compositeId in session.results);
+    const wasCorrect = session.results[compositeId] === true;
+    session.answers[compositeId] = chosen;
+
+    if (isFirst || !reveal) {
+      const isCorrect = chosen === q.correct;
+      session.results[compositeId] = isCorrect;
+      if (isFirst) session.order.push(compositeId);
+
+      // Кожне питання враховується у статистиці один раз; зміна відповіді лише виправляє результат
+      const stats = loadStatsSync();
+      const st = (stats.bySubject[q.subjectId] ||= { answered: 0, correct: 0 });
+      if (isFirst) {
+        stats.totalAnswered += 1;
+        st.answered += 1;
+      }
+      const delta = Number(isCorrect) - Number(wasCorrect);
+      stats.totalCorrect = Math.max(0, stats.totalCorrect + delta);
+      st.correct = Math.min(st.answered, Math.max(0, st.correct + delta));
+
+      session.score = session.legacyScore + Object.values(session.results).filter(Boolean).length;
+      session.streak = getStreaks(session).current;
+      // Без показу відповідей найкраща серія рахується після завершення тесту
+      if (reveal) stats.bestStreak = Math.max(stats.bestStreak || 0, session.streak);
+      saveStats(stats);
+    }
+
+    saveActiveSession(session);
+    renderQuestion();
+  }
+
+  function goToQuestion(index) {
+    activeSession.currentIndex = index;
+    saveActiveSession(activeSession);
+    renderQuestion();
+    window.scrollTo(0, 0);
   }
 
   // --- Екран 2: Поточне запитання ---
@@ -691,22 +768,26 @@
     // У старих збережених іграх поля showAnswers немає — для них відповіді показуються
     const reveal = activeSession.showAnswers !== false;
 
+    const chosenKey = activeSession.answers[compositeId];
+    const isAnswered = chosenKey !== undefined;
+    const isLocked = activeSession.locked.includes(compositeId);
+
     const optionsEntries = Object.entries(q.options);
     const optionsHtml = optionsEntries
       .map(([key, val]) => {
         let cls = "option-btn";
-        if (activeSession.answeredCurrent && !reveal) {
-          if (key === activeSession.chosenKey) cls += " selected";
-        } else if (activeSession.answeredCurrent) {
+        if (isAnswered && reveal) {
           if (key === q.correct) cls += " correct";
-          else if (key === activeSession.chosenKey) cls += " incorrect";
+          else if (key === chosenKey) cls += " incorrect";
         }
+        if (key === chosenKey) cls += " selected";
         return `
           <button
             class="${cls}"
             data-key="${escapeHtml(key)}"
             type="button"
-            ${activeSession.answeredCurrent ? "disabled" : ""}
+            aria-pressed="${key === chosenKey}"
+            ${isLocked ? "disabled" : ""}
           >
             <strong>${escapeHtml(key)}.</strong>
             ${val ? escapeHtml(val) : ""}
@@ -724,15 +805,27 @@
       .join("");
 
     const expHtml =
-      reveal && activeSession.answeredCurrent && q.explanation
+      reveal && isAnswered && q.explanation
         ? `<div class="explanation"><strong>Пояснення:</strong> ${escapeHtml(q.explanation)}</div>`
         : "";
 
-    const nextBtnHtml = activeSession.answeredCurrent
-      ? `<button id="btn-next" class="btn btn-primary" type="button">
-          ${step === total ? "Завершити гру →" : "Наступне запитання →"}
-        </button>`
-      : "";
+    let noteText = "";
+    if (isLocked) {
+      noteText = "На це питання ви вже відповіли до оновлення застосунку, тому змінити відповідь не можна.";
+    } else if (reveal && isAnswered) {
+      noteText = "Відповідь можна змінити, але в результат зараховано вашу першу відповідь.";
+    }
+    const noteHtml = noteText ? `<p class="muted answer-note">${noteText}</p>` : "";
+
+    const navHtml = `
+      <div class="quiz-nav">
+        <button id="btn-prev" class="btn btn-secondary" type="button" ${step === 1 ? "disabled" : ""}>
+          ← Попереднє
+        </button>
+        <button id="btn-next" class="btn btn-primary" type="button">
+          ${step === total ? "Завершити" : "Наступне →"}
+        </button>
+      </div>`;
 
     appEl.innerHTML = `
       <div class="quiz-bar">
@@ -752,8 +845,9 @@
         ${optionsHtml}
       </section>
 
+      ${noteHtml}
       ${expHtml}
-      ${nextBtnHtml}
+      ${navHtml}
     `;
 
     document.getElementById("btn-exit-save")?.addEventListener("click", () => {
@@ -763,51 +857,28 @@
     });
 
     document.querySelectorAll(".option-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        if (activeSession.answeredCurrent) return;
-        const chosen = btn.dataset.key;
-        const isCorrect = chosen === q.correct;
+      btn.addEventListener("click", () => selectAnswer(compositeId, q, btn.dataset.key));
+    });
 
-        activeSession.answeredCurrent = true;
-        activeSession.chosenKey = chosen;
-        if (activeSession.results) activeSession.results[compositeId] = isCorrect;
-
-        const stats = loadStatsSync();
-        stats.totalAnswered += 1;
-        if (!stats.bySubject[q.subjectId]) {
-          stats.bySubject[q.subjectId] = { answered: 0, correct: 0 };
-        }
-        stats.bySubject[q.subjectId].answered += 1;
-
-        if (isCorrect) {
-          activeSession.score += 1;
-          activeSession.streak += 1;
-          stats.totalCorrect += 1;
-          stats.bySubject[q.subjectId].correct += 1;
-          if (activeSession.streak > (stats.bestStreak || 0)) {
-            stats.bestStreak = activeSession.streak;
-          }
-        } else {
-          activeSession.streak = 0;
-        }
-
-        saveStats(stats);
-        saveActiveSession(activeSession);
-        renderQuestion();
-      });
+    document.getElementById("btn-prev")?.addEventListener("click", () => {
+      if (activeSession.currentIndex > 0) goToQuestion(activeSession.currentIndex - 1);
     });
 
     document.getElementById("btn-next")?.addEventListener("click", () => {
       if (activeSession.currentIndex + 1 < activeSession.questionIds.length) {
-        activeSession.currentIndex += 1;
-        activeSession.answeredCurrent = false;
-        activeSession.chosenKey = null;
-        saveActiveSession(activeSession);
-        renderQuestion();
-      } else {
-        finishGame();
+        goToQuestion(activeSession.currentIndex + 1);
+        return;
       }
+      const skipped = getSkippedIds(activeSession).length;
+      if (skipped > 0 && !confirm(`Питань без відповіді: ${skipped}. Їх буде зараховано як неправильні. Завершити тест?`)) {
+        return;
+      }
+      finishGame();
     });
+  }
+
+  function getSkippedIds(session) {
+    return session.questionIds.filter((cid) => !(cid in session.results) && !session.locked.includes(cid));
   }
 
   // --- Екран 3: Завершення гри та збереження в історію ---
@@ -823,11 +894,15 @@
     const passed = isPassed(correct, total);
 
     const results = activeSession.results || {};
-    const mistakeIds = activeSession.questionIds.filter((cid) => results[cid] === false);
+    // Для повторного проходження: помилки та пропущені питання
+    const mistakeIds = activeSession.questionIds.filter(
+      (cid) => results[cid] !== true && !activeSession.locked.includes(cid)
+    );
+    const skippedCount = getSkippedIds(activeSession).length;
 
     // Статистика за предметами (лише якщо є дані про всі відповіді цієї гри)
     const perSubject = {};
-    const complete = activeSession.questionIds.every((cid) => cid in results);
+    const complete = activeSession.locked.length === 0;
     if (complete) {
       activeSession.questionIds.forEach((cid) => {
         const subjectId = findQuestionByCompositeId(cid).subjectId;
@@ -865,6 +940,7 @@
     const label = getModeLabel(activeSession.mode, activeSession.subjectId);
 
     const stats = loadStatsSync();
+    stats.bestStreak = Math.max(stats.bestStreak || 0, getStreaks(activeSession).best);
     stats.history.unshift({
       date: new Date().toISOString(),
       mode: activeSession.mode,
@@ -905,7 +981,7 @@
           </div>
           <div>
             <span class="big-stat">${total - correct}</span>
-            <span class="muted">Помилки</span>
+            <span class="muted">${skippedCount > 0 ? "Помилки та пропуски" : "Помилки"}</span>
           </div>
         </div>
 
@@ -914,7 +990,7 @@
         <div class="stack-actions">
           ${
             mistakeIds.length > 0
-              ? `<button id="btn-retry-mistakes" class="btn btn-primary" type="button">Перепройти помилки (${mistakeIds.length})</button>`
+              ? `<button id="btn-retry-mistakes" class="btn btn-primary" type="button">Перепройти помилки${skippedCount > 0 ? " та пропущені" : ""} (${mistakeIds.length})</button>`
               : ""
           }
           ${
