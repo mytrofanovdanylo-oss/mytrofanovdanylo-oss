@@ -142,12 +142,13 @@
 
     const merged = [];
 
-    const addQuestions = (subjId, items) => {
+    const addQuestions = (subjId, items, subjectKey) => {
       items.forEach((qItem, qIdx) => {
         merged.push({
           ...qItem,
           id: qItem.id ?? String(qIdx + 1),
           subjectId: subjId,
+          subjectKey,
         });
       });
     };
@@ -158,7 +159,7 @@
         if (entry.questions.length === 0) return;
         const subjId = normalizeSubjectId(entry.id || entry.title);
         registerSubject(subjId, entry.title || entry.id);
-        addQuestions(subjId, entry.questions);
+        addQuestions(subjId, entry.questions, entry.subject);
       });
     } else if (raw && typeof raw === "object") {
       Object.entries(raw).forEach(([key, items]) => {
@@ -166,7 +167,7 @@
         if (!Array.isArray(list) || list.length === 0) return;
         const subjId = normalizeSubjectId(key);
         registerSubject(subjId, (items && items.title) || key);
-        addQuestions(subjId, list);
+        addQuestions(subjId, list, (items && items.subject) || key);
       });
     }
 
@@ -191,6 +192,7 @@
     return {
       id: String(q.id ?? idx + 1),
       subjectId: q.subjectId,
+      subjectKey: q.subjectKey,
       question: q.q || q.question || q.text || "",
       options,
       correct,
@@ -203,6 +205,41 @@
       ),
     };
   });
+
+  // --- Симуляція КРОК-1: 150 питань із фіксованим розподілом за предметами ---
+  const SIM_MODE = "sim";
+  const SIM_TITLE = "Симуляція КРОК-1";
+  const SIM_TOTAL = 150;
+  // Ключ — поле "subject" у tests.js, значення — частка у відсотках (разом 100)
+  const SIM_DISTRIBUTION = {
+    farmakologiya: 20,
+    organichna: 14,
+    analitychna: 14,
+    fizkolo: 8,
+    botanika: 10,
+    mikrobiologiya: 10,
+    patofiz: 12,
+    biokhimiya: 12,
+  };
+
+  // Випадково добирає потрібну кількість питань з кожного предмета та перемішує їх.
+  // Повертає null, якщо в базі бракує питань хоча б з одного предмета.
+  function buildSimulationQuestions() {
+    const picked = [];
+    for (const [key, percent] of Object.entries(SIM_DISTRIBUTION)) {
+      const need = (SIM_TOTAL * percent) / 100;
+      const pool = ALL_QUESTIONS.filter((q) => q.subjectKey === key);
+      if (pool.length < need) return null;
+      picked.push(...shuffle(pool).slice(0, need));
+    }
+    return shuffle(picked);
+  }
+
+  // Назва режиму для меню, історії та екрана результату
+  function getModeLabel(mode, subjectId) {
+    if (mode === SIM_MODE) return SIM_TITLE;
+    return mode === "all" ? "Усі предмети загалом" : getSubjectName(subjectId);
+  }
 
   function getSubjectName(subjectId) {
     return SUBJECTS.find((s) => s.id === subjectId)?.name || subjectId;
@@ -391,7 +428,7 @@
         <div>
           <strong>Є незавершена гра</strong>
           <div class="muted">
-            ${savedSession.mode === "all" ? "Усі предмети" : getSubjectName(savedSession.subjectId)}
+            ${escapeHtml(getModeLabel(savedSession.mode, savedSession.subjectId))}
             · Питання ${savedSession.currentIndex + 1} з ${savedSession.questionIds.length}
             · Бали: ${savedSession.score}
           </div>
@@ -455,6 +492,13 @@
         </button>
       </section>
 
+      <section class="card">
+        <button id="btn-start-sim" class="btn btn-primary btn-lg" type="button">
+          🎓 ${SIM_TITLE}
+        </button>
+        <div class="muted">${SIM_TOTAL} питань · розподіл за предметами у відсотках</div>
+      </section>
+
       <h2 class="section-title">Оберіть предмет (${SUBJECTS.length}):</h2>
       <section class="subjects-grid">
         ${subjectsHtml}
@@ -465,6 +509,12 @@
 
     document.getElementById("btn-start-all")?.addEventListener("click", () => {
       startNewGame("all", null);
+    });
+
+    document.getElementById("btn-start-sim")?.addEventListener("click", () => {
+      // Щоб випадково не втратити прогрес незавершеної гри (зокрема симуляції)
+      if (savedSession && !confirm("Незавершену гру буде втрачено. Почати симуляцію?")) return;
+      startNewGame(SIM_MODE, null);
     });
 
     document.querySelectorAll(".subject-card").forEach((card) => {
@@ -524,17 +574,25 @@
 
   // --- Запуск нової гри ---
   function startNewGame(mode, subjectId) {
-    const pool =
-      mode === "all"
-        ? ALL_QUESTIONS
-        : ALL_QUESTIONS.filter((q) => q.subjectId === subjectId);
+    let shuffled;
+    if (mode === SIM_MODE) {
+      shuffled = buildSimulationQuestions();
+      if (!shuffled) {
+        alert("У базі недостатньо запитань для симуляції.");
+        return;
+      }
+    } else {
+      const pool =
+        mode === "all"
+          ? ALL_QUESTIONS
+          : ALL_QUESTIONS.filter((q) => q.subjectId === subjectId);
 
-    if (pool.length === 0) {
-      alert("Для цього розділу у базі тестів ще немає запитань.");
-      return;
+      if (pool.length === 0) {
+        alert("Для цього розділу у базі тестів ще немає запитань.");
+        return;
+      }
+      shuffled = shuffle(pool);
     }
-
-    const shuffled = shuffle(pool);
     activeSession = {
       mode,
       subjectId,
@@ -574,10 +632,13 @@
 
     const total = activeSession.questionIds.length;
     const step = activeSession.currentIndex + 1;
-    const label =
-      activeSession.mode === "all"
-        ? `Усі предмети · ${getSubjectName(q.subjectId)} · №${q.id}`
-        : `${getSubjectName(q.subjectId)} · №${q.id}`;
+    const prefix =
+      activeSession.mode === SIM_MODE
+        ? `${SIM_TITLE} · `
+        : activeSession.mode === "all"
+        ? "Усі предмети · "
+        : "";
+    const label = `${prefix}${getSubjectName(q.subjectId)} · №${q.id}`;
 
     const optionsEntries = Object.entries(q.options);
     const optionsHtml = optionsEntries
@@ -705,10 +766,7 @@
     const total = activeSession.questionIds.length;
     const correct = activeSession.score;
     const percent = total > 0 ? Math.round((correct / total) * 100) : 0;
-    const label =
-      activeSession.mode === "all"
-        ? "Усі предмети загалом"
-        : getSubjectName(activeSession.subjectId);
+    const label = getModeLabel(activeSession.mode, activeSession.subjectId);
 
     const stats = loadStatsSync();
     stats.history.unshift({
