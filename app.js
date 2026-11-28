@@ -235,9 +235,19 @@
     return shuffle(picked);
   }
 
+  // Режим повторного проходження питань із помилками
+  const MISTAKES_MODE = "mistakes";
+  // Поріг успішного складання, %
+  const PASS_PERCENT = 64;
+
+  // Порівнюємо без округлення; відсоток на екрані округлюємо вниз, щоб він не суперечив кольору
+  const isPassed = (correct, total) => correct * 100 >= PASS_PERCENT * total;
+  const toPercent = (correct, total) => (total > 0 ? Math.floor((correct * 100) / total) : 0);
+
   // Назва режиму для меню, історії та екрана результату
   function getModeLabel(mode, subjectId) {
     if (mode === SIM_MODE) return SIM_TITLE;
+    if (mode === MISTAKES_MODE) return "Робота над помилками";
     return mode === "all" ? "Усі предмети загалом" : getSubjectName(subjectId);
   }
 
@@ -381,6 +391,24 @@
     }
   }
 
+  // --- Налаштування: чи показувати правильні відповіді під час тесту ---
+  const SHOW_ANSWERS_KEY = `krok1_pharmacy_show_answers_${playerId}`;
+  let showAnswersPref = true;
+  try {
+    showAnswersPref = localStorage.getItem(SHOW_ANSWERS_KEY) !== "0";
+  } catch {
+    // сховище недоступне — залишаємо значення за замовчуванням
+  }
+
+  function setShowAnswersPref(value) {
+    showAnswersPref = value;
+    try {
+      localStorage.setItem(SHOW_ANSWERS_KEY, value ? "1" : "0");
+    } catch (e) {
+      console.warn("Не вдалося зберегти налаштування:", e);
+    }
+  }
+
   // --- Стан поточної гри ---
   let activeSession = null;
 
@@ -430,7 +458,7 @@
           <div class="muted">
             ${escapeHtml(getModeLabel(savedSession.mode, savedSession.subjectId))}
             · Питання ${savedSession.currentIndex + 1} з ${savedSession.questionIds.length}
-            · Бали: ${savedSession.score}
+            ${savedSession.showAnswers === false ? "" : `· Бали: ${savedSession.score}`}
           </div>
         </div>
         <div class="row-actions">
@@ -486,6 +514,14 @@
 
       ${resumeHtml}
 
+      <label class="card setting-row">
+        <span>
+          <strong>Показувати відповіді під час тесту</strong>
+          <span class="muted setting-hint">Якщо вимкнено, ви побачите лише результат у кінці</span>
+        </span>
+        <input id="chk-show-answers" type="checkbox" ${showAnswersPref ? "checked" : ""} />
+      </label>
+
       <section class="card">
         <button id="btn-start-all" class="btn btn-primary btn-lg" type="button">
           🔀 Грати: Усі предмети загалом (${ALL_QUESTIONS.length})
@@ -509,6 +545,10 @@
 
     document.getElementById("btn-start-all")?.addEventListener("click", () => {
       startNewGame("all", null);
+    });
+
+    document.getElementById("chk-show-answers")?.addEventListener("change", (e) => {
+      setShowAnswersPref(e.target.checked);
     });
 
     document.getElementById("btn-start-sim")?.addEventListener("click", () => {
@@ -573,9 +613,15 @@
   }
 
   // --- Запуск нової гри ---
-  function startNewGame(mode, subjectId) {
+  function startNewGame(mode, subjectId, mistakeIds = [], showAnswers = showAnswersPref) {
     let shuffled;
-    if (mode === SIM_MODE) {
+    if (mode === MISTAKES_MODE) {
+      shuffled = shuffle(mistakeIds.map(findQuestionByCompositeId).filter(Boolean));
+      if (shuffled.length === 0) {
+        renderHome();
+        return;
+      }
+    } else if (mode === SIM_MODE) {
       shuffled = buildSimulationQuestions();
       if (!shuffled) {
         alert("У базі недостатньо запитань для симуляції.");
@@ -602,6 +648,8 @@
       streak: 0,
       answeredCurrent: false,
       chosenKey: null,
+      showAnswers,
+      results: {}, // "предмет::номер" -> true (правильно) / false (помилка)
     };
 
     saveActiveSession(activeSession);
@@ -640,11 +688,16 @@
         : "";
     const label = `${prefix}${getSubjectName(q.subjectId)} · №${q.id}`;
 
+    // У старих збережених іграх поля showAnswers немає — для них відповіді показуються
+    const reveal = activeSession.showAnswers !== false;
+
     const optionsEntries = Object.entries(q.options);
     const optionsHtml = optionsEntries
       .map(([key, val]) => {
         let cls = "option-btn";
-        if (activeSession.answeredCurrent) {
+        if (activeSession.answeredCurrent && !reveal) {
+          if (key === activeSession.chosenKey) cls += " selected";
+        } else if (activeSession.answeredCurrent) {
           if (key === q.correct) cls += " correct";
           else if (key === activeSession.chosenKey) cls += " incorrect";
         }
@@ -671,7 +724,7 @@
       .join("");
 
     const expHtml =
-      activeSession.answeredCurrent && q.explanation
+      reveal && activeSession.answeredCurrent && q.explanation
         ? `<div class="explanation"><strong>Пояснення:</strong> ${escapeHtml(q.explanation)}</div>`
         : "";
 
@@ -685,7 +738,7 @@
       <div class="quiz-bar">
         <button id="btn-exit-save" class="btn-link" type="button">← Зберегти і вийти</button>
         <span>${step} / ${total}</span>
-        <span>Бали: <strong>${activeSession.score}</strong> · 🔥 ${activeSession.streak}</span>
+        <span>${reveal ? `Бали: <strong>${activeSession.score}</strong> · 🔥 ${activeSession.streak}` : "Відповіді приховано"}</span>
       </div>
 
       <div class="tag">${escapeHtml(label)}</div>
@@ -717,6 +770,7 @@
 
         activeSession.answeredCurrent = true;
         activeSession.chosenKey = chosen;
+        if (activeSession.results) activeSession.results[compositeId] = isCorrect;
 
         const stats = loadStatsSync();
         stats.totalAnswered += 1;
@@ -765,7 +819,49 @@
 
     const total = activeSession.questionIds.length;
     const correct = activeSession.score;
-    const percent = total > 0 ? Math.round((correct / total) * 100) : 0;
+    const percent = toPercent(correct, total);
+    const passed = isPassed(correct, total);
+
+    const results = activeSession.results || {};
+    const mistakeIds = activeSession.questionIds.filter((cid) => results[cid] === false);
+
+    // Статистика за предметами (лише якщо є дані про всі відповіді цієї гри)
+    const perSubject = {};
+    const complete = activeSession.questionIds.every((cid) => cid in results);
+    if (complete) {
+      activeSession.questionIds.forEach((cid) => {
+        const subjectId = findQuestionByCompositeId(cid).subjectId;
+        const row = (perSubject[subjectId] ||= { correct: 0, total: 0 });
+        row.total += 1;
+        if (results[cid]) row.correct += 1;
+      });
+    }
+
+    // Від найкращого предмета до найгіршого
+    const breakdownRows = Object.entries(perSubject)
+      .sort(([, a], [, b]) => b.correct / b.total - a.correct / a.total)
+      .map(([subjectId, row]) => {
+        const value = toPercent(row.correct, row.total);
+        const cls = isPassed(row.correct, row.total) ? "pass" : "fail";
+        return `
+          <li>
+            <div class="breakdown-head">
+              <span>${escapeHtml(getSubjectName(subjectId))}</span>
+              <strong class="${cls}">${value}% <span class="muted">(${row.correct}/${row.total})</span></strong>
+            </div>
+            <div class="bar"><div class="bar-fill ${cls}" style="width: ${value}%"></div></div>
+          </li>`;
+      })
+      .join("");
+
+    const breakdownHtml = breakdownRows
+      ? `
+      <section class="card">
+        <h3>Результат за предметами</h3>
+        <p class="muted">Частка правильних відповідей, від найкращого до найгіршого</p>
+        <ul class="breakdown-list">${breakdownRows}</ul>
+      </section>`
+      : "";
     const label = getModeLabel(activeSession.mode, activeSession.subjectId);
 
     const stats = loadStatsSync();
@@ -783,6 +879,7 @@
 
     const finishedMode = activeSession.mode;
     const finishedSubject = activeSession.subjectId;
+    const finishedShowAnswers = activeSession.showAnswers !== false;
 
     saveActiveSession(null);
     activeSession = null;
@@ -791,6 +888,11 @@
       <section class="card result-card">
         <h2>Гру завершено!</h2>
         <p class="muted">${escapeHtml(label)}</p>
+
+        <div class="score-total ${passed ? "pass" : "fail"}">
+          <span class="score-value">${percent}%</span>
+          <span>${passed ? "Поріг" : "Нижче порога"} ${PASS_PERCENT}%${passed ? " подолано" : ""}</span>
+        </div>
 
         <div class="result-grid">
           <div>
@@ -802,15 +904,24 @@
             <span class="muted">Усього</span>
           </div>
           <div>
-            <span class="big-stat">${percent}%</span>
-            <span class="muted">Точність</span>
+            <span class="big-stat">${total - correct}</span>
+            <span class="muted">Помилки</span>
           </div>
         </div>
 
         <p class="saved-note">✅ Результат автоматично збережено у вашому профілі.</p>
 
         <div class="stack-actions">
-          <button id="btn-again" class="btn btn-primary" type="button">Зіграти ще раз</button>
+          ${
+            mistakeIds.length > 0
+              ? `<button id="btn-retry-mistakes" class="btn btn-primary" type="button">Перепройти помилки (${mistakeIds.length})</button>`
+              : ""
+          }
+          ${
+            finishedMode !== MISTAKES_MODE
+              ? `<button id="btn-again" class="btn btn-secondary" type="button">Зіграти ще раз</button>`
+              : ""
+          }
           <button id="btn-home" class="btn btn-secondary" type="button">На головну</button>
           ${
             tg
@@ -819,10 +930,19 @@
           }
         </div>
       </section>
+
+      ${breakdownHtml}
     `;
+    window.scrollTo(0, 0);
+
+    document.getElementById("btn-retry-mistakes")?.addEventListener("click", () => {
+      // Режим показу відповідей — поточне налаштування того тесту, який щойно пройдено
+      startNewGame(MISTAKES_MODE, null, mistakeIds, finishedShowAnswers);
+      window.scrollTo(0, 0);
+    });
 
     document.getElementById("btn-again")?.addEventListener("click", () => {
-      startNewGame(finishedMode, finishedSubject);
+      startNewGame(finishedMode, finishedSubject, [], finishedShowAnswers);
     });
 
     document.getElementById("btn-home")?.addEventListener("click", () => {
