@@ -2,11 +2,13 @@
 //  ТЕСТИ. Кожен тест — об'єкт у масиві TESTS.
 //  Питання: q (текст), options (варіанти), answer (індекс правильного, з 0),
 //  explanation (необов'язково — пояснення після відповіді).
+//  subject — предмет (id з data/config.js), потрібен для режиму «Імітація іспиту».
 //  Щоб додати новий тест — допишіть об'єкт в кінець масиву (перед "];").
 // ============================================================
 const TESTS = [
  {
   "id": "farm-3346-3617",
+  "subject": "farmakologiya",
   "title": "Фармакологія. № 3346–3617",
   "description": "272 питань з бази",
   "questions": [
@@ -3001,6 +3003,7 @@ const TESTS = [
  },
  {
   "id": "analitychna-khimiya",
+  "subject": "analitychna",
   "title": "Аналітична хімія",
   "description": "762 питань з бази",
   "questions": [
@@ -11387,6 +11390,7 @@ const TESTS = [
  },
  {
   "id": "fizkolkhimiya-763-1177",
+  "subject": "fizkolo",
   "title": "Фізична та колоїдна хімія. № 763–1177",
   "description": "415 питань з бази",
   "questions": [
@@ -15959,6 +15963,7 @@ const TESTS = [
  },
  {
   "id": "organichna-khimiya-1178-2011",
+  "subject": "organichna",
   "title": "Органічна хімія. № 1178–2011",
   "description": "834 питань з бази",
   "questions": [
@@ -27763,6 +27768,7 @@ const TESTS = [
  },
  {
   "id": "mikrobiologiya-2283-2612",
+  "subject": "mikrobiologiya",
   "title": "Мікробіологія. № 2283–2612",
   "description": "330 питань з бази",
   "questions": [
@@ -31400,6 +31406,7 @@ const TESTS = [
  },
  {
   "id": "biokhimiya-2617-3007",
+  "subject": "biokhimiya",
   "title": "Біологічна хімія. № 2617–3007",
   "description": "391 питань з бази",
   "questions": [
@@ -35704,6 +35711,7 @@ const TESTS = [
  },
  {
   "id": "patfiziologiya-3008-3345",
+  "subject": "patofiz",
   "title": "Патологічна фізіологія. № 3008–3345",
   "description": "338 питань з бази",
   "questions": [
@@ -39428,6 +39436,7 @@ const TESTS = [
  },
  {
   "id": "botanika-2012-2282",
+  "subject": "botanika",
   "title": "Ботаніка. № 2012–2282",
   "description": "271 питань з бази",
   "questions": [
