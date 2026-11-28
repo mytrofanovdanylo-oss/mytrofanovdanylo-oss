@@ -22358,7 +22358,7 @@ const TESTS = [
      "Тіазол",
      "Піримідин"
     ],
-    "answer": 4,
+    "answer": 2,
     "images": [
      "img/org1620_q1.png"
     ]
