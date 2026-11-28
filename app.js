@@ -5,6 +5,26 @@
     tg.expand();
   }
 
+  // Відступ зверху під системні елементи Telegram (годинник, кнопки Close / ⌄ / ⋯),
+  // які перекривають вміст у повноекранному режимі на телефоні.
+  function applyTopInset() {
+    if (!tg) return;
+    const safe = tg.safeAreaInset?.top || 0;
+    const content = tg.contentSafeAreaInset?.top || 0;
+    let inset = safe + content;
+    // Якщо клієнт не повідомив розміри, але застосунок у повноекранному режимі — беремо запасне значення
+    if (tg.isFullscreen && inset < 96) inset = 96;
+    document.documentElement.style.setProperty("--app-top-inset", `${inset}px`);
+  }
+  applyTopInset();
+  ["safeAreaChanged", "contentSafeAreaChanged", "fullscreenChanged", "viewportChanged"].forEach((ev) => {
+    try {
+      tg?.onEvent?.(ev, applyTopInset);
+    } catch {
+      // старі клієнти не підтримують ці події
+    }
+  });
+
   // Визначаємо ідентифікатор гравця (з Telegram або локальний профіль браузера)
   const tgUser = tg?.initDataUnsafe?.user || null;
   const playerId = tgUser?.id ? `tg_${tgUser.id}` : "guest_local";
@@ -98,7 +118,16 @@
       }
     }
 
-    return { options: optionsMap, correct: correctKey };
+    // Картинки у варіантах відповідей: масив optionImages, паралельний до options
+    const rawOptImgs = rawItem.optionImages || rawItem.optionImgs || [];
+    const optionImages = {};
+    if (Array.isArray(rawOptions) && Array.isArray(rawOptImgs)) {
+      rawOptImgs.forEach((src, i) => {
+        if (src) optionImages[letters[i] || String(i + 1)] = String(src);
+      });
+    }
+
+    return { options: optionsMap, correct: correctKey, optionImages };
   }
 
   // Нормалізуємо базу запитань із tests.js.
@@ -145,7 +174,7 @@
   }
 
   const ALL_QUESTIONS = getRawQuestions().map((q, idx) => {
-    const { options, correct } = normalizeOptionsAndCorrect(q);
+    const { options, correct, optionImages } = normalizeOptionsAndCorrect(q);
     return {
       id: String(q.id ?? idx + 1),
       subjectId: q.subjectId,
@@ -153,7 +182,8 @@
       options,
       correct,
       explanation: q.explanation || q.exp || q.comment || "",
-      image: q.image || q.img || null,
+      images: Array.isArray(q.images) ? q.images : q.image || q.img ? [q.image || q.img] : [],
+      optionImages,
     };
   });
 
@@ -547,15 +577,20 @@
             type="button"
             ${activeSession.answeredCurrent ? "disabled" : ""}
           >
-            <strong>${escapeHtml(key)}.</strong> ${escapeHtml(val)}
+            <strong>${escapeHtml(key)}.</strong>
+            ${val ? escapeHtml(val) : ""}
+            ${q.optionImages[key] ? `<img class="option-img" src="${escapeHtml(q.optionImages[key])}" alt="Варіант ${escapeHtml(key)}" loading="lazy" />` : ""}
           </button>
         `;
       })
       .join("");
 
-    const imgHtml = q.image
-      ? `<img class="question-img" src="${escapeHtml(q.image)}" alt="Схема або формула" />`
-      : "";
+    const imgHtml = q.images
+      .map(
+        (src) =>
+          `<img class="question-img" src="${escapeHtml(src)}" alt="Схема або формула" loading="lazy" />`
+      )
+      .join("");
 
     const expHtml =
       activeSession.answeredCurrent && q.explanation

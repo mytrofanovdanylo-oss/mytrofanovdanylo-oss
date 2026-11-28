@@ -45,11 +45,17 @@ body {
   max-width: 720px;
   width: 100%;
   margin: 0 auto;
-  /* Відступ зверху, щоб шапку не перекривала кнопка Close / системні елементи Telegram */
+  /* Відступ зверху, щоб шапку не перекривали годинник і кнопки Close / ⌄ / ⋯ Telegram.
+     --app-top-inset виставляє app.js з даних Telegram; запасний варіант — змінні Telegram / env() */
   padding: calc(
-      14px + 28px + env(safe-area-inset-top, 0px) +
-      var(--tg-safe-area-inset-top, 0px) +
-      var(--tg-content-safe-area-inset-top, 0px)
+      14px +
+      var(
+        --app-top-inset,
+        calc(
+          env(safe-area-inset-top, 0px) + var(--tg-safe-area-inset-top, 0px) +
+            var(--tg-content-safe-area-inset-top, 0px)
+        )
+      )
     )
     16px 14px;
   display: flex;
@@ -355,4 +361,27 @@ main#app {
   align-self: flex-start;
   padding: 2px 0;
   margin-top: 2px;
+}
+
+/* Картинки (структурні формули) у питаннях та варіантах відповідей */
+.question-img {
+  background: #ffffff;
+  padding: 6px;
+  max-height: 320px;
+}
+
+.option-btn:has(.option-img) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.option-img {
+  display: block;
+  max-width: 100%;
+  max-height: 150px;
+  object-fit: contain;
+  background: #ffffff;
+  border-radius: 6px;
+  padding: 4px;
 }
