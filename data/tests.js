@@ -7,7 +7,7 @@
 const TESTS = [
  {
   "id": "farm-3346-3617",
-  "title": "Фармакологія. № 3346–3617",
+  "title": "Фармакологія",
   "description": "272 питань з бази",
   "questions": [
    {
@@ -11387,7 +11387,7 @@ const TESTS = [
  },
  {
   "id": "mikrobiologiya-2283-2612",
-  "title": "Мікробіологія. № 2283–2612",
+  "title": "Мікробіологія",
   "description": "330 питань з бази",
   "questions": [
    {
@@ -15024,7 +15024,7 @@ const TESTS = [
  },
  {
   "id": "biokhimiya-2617-3007",
-  "title": "Біологічна хімія. № 2617–3007",
+  "title": "Біологічна хімія",
   "description": "391 питань з бази",
   "questions": [
    {
@@ -19328,7 +19328,7 @@ const TESTS = [
  },
  {
   "id": "patfiziologiya-3008-3345",
-  "title": "Патологічна фізіологія. № 3008–3345",
+  "title": "Патологічна фізіологія",
   "description": "338 питань з бази",
   "questions": [
    {
