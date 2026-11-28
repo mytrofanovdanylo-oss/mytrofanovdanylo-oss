@@ -385,3 +385,99 @@ main#app {
   border-radius: 6px;
   padding: 4px;
 }
+
+/* Перемикач показу відповідей */
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.setting-hint {
+  display: block;
+}
+
+.setting-row input {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+}
+
+/* Обраний варіант, коли відповіді приховано */
+.option-btn.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* Загальний результат і статистика за предметами */
+.result-card {
+  text-align: center;
+}
+
+.score-total {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 14px;
+  padding: 14px;
+  border: 2px solid;
+  border-radius: 12px;
+  font-weight: 600;
+}
+
+.score-value {
+  font-size: 44px;
+  line-height: 1.1;
+}
+
+.pass {
+  color: var(--ok);
+}
+
+.fail {
+  color: var(--err);
+}
+
+.score-total.pass {
+  background: var(--ok-bg);
+}
+
+.score-total.fail {
+  background: var(--err-bg);
+}
+
+.breakdown-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.breakdown-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.breakdown-head strong {
+  white-space: nowrap;
+}
+
+.bar {
+  height: 8px;
+  background: var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  background: currentColor;
+}
