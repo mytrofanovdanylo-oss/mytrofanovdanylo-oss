@@ -327,11 +327,6 @@
   function renderHome() {
     const stats = loadStatsSync();
     const savedSession = loadActiveSession();
-    const overallPct =
-      stats.totalAnswered > 0
-        ? Math.round((stats.totalCorrect / stats.totalAnswered) * 100)
-        : 0;
-
     const dbWarningHtml =
       ALL_QUESTIONS.length === 0
         ? `
@@ -364,14 +359,18 @@
     const subjectsHtml = SUBJECTS.map((subj) => {
       const totalInDb = ALL_QUESTIONS.filter((q) => q.subjectId === subj.id).length;
       const st = stats.bySubject[subj.id] || { answered: 0, correct: 0 };
-      const pct = st.answered > 0 ? Math.round((st.correct / st.answered) * 100) : 0;
+      const wrong = Math.max(0, st.answered - st.correct);
 
       return `
-        <button class="subject-card" data-subject="${subj.id}" type="button">
+        <div class="subject-card" data-subject="${escapeHtml(subj.id)}" role="button" tabindex="0">
           <div class="subject-title">${escapeHtml(subj.name)}</div>
+          <div class="subject-stats">
+            <span class="stat-ok">✅ Правильно: <strong>${st.correct}</strong></span>
+            <span class="stat-bad">❌ Неправильно: <strong>${wrong}</strong></span>
+          </div>
           <div class="muted">Тестів у базі: ${totalInDb}</div>
-          <div class="subject-progress">Результат: ${st.correct}/${st.answered} (${pct}%)</div>
-        </button>
+          <button class="btn-link danger subject-reset" data-reset="${escapeHtml(subj.id)}" type="button">Скинути результат</button>
+        </div>
       `;
     }).join("");
 
@@ -401,17 +400,6 @@
     appEl.innerHTML = `
       ${dbWarningHtml}
 
-      <section class="card stats-summary">
-        <div>
-          <div class="muted">Загальний прогрес гравця (${escapeHtml(playerName)})</div>
-          <div class="big-stat">${stats.totalCorrect} / ${stats.totalAnswered} (${overallPct}%)</div>
-        </div>
-        <div class="streak-box">
-          <span class="muted">Макс. серія</span>
-          <strong>🔥 ${stats.bestStreak || 0}</strong>
-        </div>
-      </section>
-
       ${resumeHtml}
 
       <section class="card">
@@ -432,9 +420,21 @@
       startNewGame("all", null);
     });
 
-    document.querySelectorAll(".subject-card").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        startNewGame("single", btn.dataset.subject);
+    document.querySelectorAll(".subject-card").forEach((card) => {
+      const start = () => startNewGame("single", card.dataset.subject);
+      card.addEventListener("click", start);
+      card.addEventListener("keydown", (e) => {
+        if (e.target === card && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          start();
+        }
+      });
+    });
+
+    document.querySelectorAll(".subject-reset").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation(); // не запускати гру
+        resetSubjectStats(btn.dataset.reset);
       });
     });
 
@@ -459,6 +459,20 @@
         renderHome();
       }
     });
+  }
+
+  // Скидає лічильники правильних/неправильних відповідей одного предмета
+  function resetSubjectStats(subjectId) {
+    if (!confirm(`Скинути результат з предмета «${getSubjectName(subjectId)}» і почати рахувати спочатку?`)) {
+      return;
+    }
+    const stats = loadStatsSync();
+    const st = stats.bySubject[subjectId] || { answered: 0, correct: 0 };
+    stats.totalAnswered = Math.max(0, (stats.totalAnswered || 0) - st.answered);
+    stats.totalCorrect = Math.max(0, (stats.totalCorrect || 0) - st.correct);
+    stats.bySubject[subjectId] = { answered: 0, correct: 0 };
+    saveStats(stats);
+    renderHome();
   }
 
   // --- Запуск нової гри ---
