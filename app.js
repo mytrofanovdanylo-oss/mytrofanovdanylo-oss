@@ -206,6 +206,45 @@
     };
   });
 
+  // --- Захист від повторів: у базі є однакові питання під різними номерами ---
+  // Картинки з однаковим вмістом, але різними назвами файлів
+  const SAME_IMAGES = {"org1288_B.png": "org1185_B.png", "org1505_A.png": "org1187_A.png", "org1304_A.png": "org1301_A.png", "org1304_B.png": "org1301_B.png", "org1304_C.png": "org1301_C.png", "org1304_D.png": "org1301_D.png", "org1304_E.png": "org1301_E.png", "org1304_q1.png": "org1301_q1.png", "org1426_q1.png": "org1415_q1.png", "org1427_A.png": "org1416_A.png", "org1427_B.png": "org1416_B.png", "org1427_C.png": "org1416_C.png", "org1427_D.png": "org1416_D.png", "org1427_E.png": "org1416_E.png", "org1428_q1.png": "org1417_q1.png", "org1429_A.png": "org1418_A.png", "org1429_B.png": "org1418_B.png", "org1429_C.png": "org1418_C.png", "org1429_D.png": "org1418_D.png", "org1429_E.png": "org1418_E.png", "org1429_q1.png": "org1418_q1.png", "org1430_A.png": "org1419_A.png", "org1430_B.png": "org1419_B.png", "org1430_C.png": "org1419_C.png", "org1430_D.png": "org1419_D.png", "org1430_E.png": "org1419_E.png", "org1433_q1.png": "org1422_q1.png", "org1435_A.png": "org1424_A.png", "org1435_B.png": "org1424_B.png", "org1435_C.png": "org1424_C.png", "org1435_D.png": "org1424_D.png", "org1435_E.png": "org1424_E.png", "org1435_q1.png": "org1424_q1.png", "org1506_q1.png": "org1502_q1.png", "org1507_A.png": "org1503_A.png", "org1507_D.png": "org1503_D.png", "org1507_E.png": "org1503_E.png", "org1507_q1.png": "org1503_q1.png", "org1529_A.png": "org1519_A.png", "org1529_B.png": "org1519_B.png", "org1529_C.png": "org1519_C.png", "org1529_D.png": "org1519_D.png", "org1529_E.png": "org1519_E.png", "org1529_q1.png": "org1519_q1.png", "org1530_A.png": "org1520_A.png", "org1530_B.png": "org1520_B.png", "org1530_C.png": "org1520_C.png", "org1530_D.png": "org1520_D.png", "org1530_E.png": "org1520_E.png", "org1531_A.png": "org1521_A.png", "org1531_B.png": "org1521_B.png", "org1531_C.png": "org1521_C.png", "org1531_D.png": "org1521_D.png", "org1531_E.png": "org1521_E.png", "org1537_q1.png": "org1527_q1.png", "org1567_E.png": "org1538_B.png", "org1567_C.png": "org1538_D.png", "org1626_q1.png": "org1622_q1.png", "org1675_q1.png": "org1674_q1.png"};
+
+  // Латинські літери, схожі на українські, прирівнюються; пробіли та розділові знаки ігноруються
+  const LOOKALIKES = { a: "а", b: "в", c: "с", e: "е", i: "і", o: "о", p: "р", x: "х", y: "у" };
+
+  function normalizeText(text) {
+    return String(text ?? "")
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/[abceiopxy]/g, (ch) => LOOKALIKES[ch])
+      .replace(/[^\p{L}\p{N}+\-=<>→%]/gu, "");
+  }
+
+  function imageKey(src) {
+    const name = String(src ?? "").split("/").pop();
+    return SAME_IMAGES[name] || name;
+  }
+
+  // Ключ питання: однаковий текст і ті самі картинки означають повтор
+  function getQuestionKey(q) {
+    return `${normalizeText(q.question)}|${q.images.map(imageKey).join(",")}`;
+  }
+
+  // Бере зі списку по порядку не більше limit питань, пропускаючи повтори.
+  // seen спільний для всього тесту, тому повтори відсіюються і між предметами.
+  function takeUnique(list, limit = Infinity, seen = new Set()) {
+    const result = [];
+    for (const q of list) {
+      if (result.length >= limit) break;
+      const key = getQuestionKey(q);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push(q);
+    }
+    return result;
+  }
+
   // --- Симуляція КРОК-1: 150 питань із фіксованим розподілом за предметами ---
   const SIM_MODE = "sim";
   const SIM_TITLE = "Симуляція КРОК-1";
@@ -226,11 +265,13 @@
   // Повертає null, якщо в базі бракує питань хоча б з одного предмета.
   function buildSimulationQuestions() {
     const picked = [];
+    const seen = new Set();
     for (const [key, percent] of Object.entries(SIM_DISTRIBUTION)) {
       const need = (SIM_TOTAL * percent) / 100;
       const pool = ALL_QUESTIONS.filter((q) => q.subjectKey === key);
-      if (pool.length < need) return null;
-      picked.push(...shuffle(pool).slice(0, need));
+      const chosen = takeUnique(shuffle(pool), need, seen);
+      if (chosen.length < need) return null;
+      picked.push(...chosen);
     }
     return shuffle(picked);
   }
@@ -524,7 +565,7 @@
 
       <section class="card">
         <button id="btn-start-all" class="btn btn-primary btn-lg" type="button">
-          🔀 Грати: Усі предмети загалом (${ALL_QUESTIONS.length})
+          🔀 Грати: Усі предмети загалом
         </button>
       </section>
 
@@ -638,7 +679,7 @@
         alert("Для цього розділу у базі тестів ще немає запитань.");
         return;
       }
-      shuffled = shuffle(pool);
+      shuffled = takeUnique(shuffle(pool));
     }
     activeSession = {
       mode,
