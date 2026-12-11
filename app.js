@@ -398,38 +398,79 @@
     }
   }
 
-  // --- Автозбереження активної сесії при виході/закритті ---
-  function saveActiveSession(session) {
+  // --- Збереження незавершених ігор ---
+  // Кожен предмет має власний слот (single:<id>); окремі слоти мають також "all", "sim" та "mistakes".
+  const SESSIONS_KEY = `krok1_pharmacy_sessions_${playerId}`;
+
+  const getSlot = (mode, subjectId) => (mode === "single" ? `single:${subjectId}` : mode);
+
+  function readSessionsMap() {
+    let map = {};
     try {
-      if (!session) {
+      map = JSON.parse(localStorage.getItem(SESSIONS_KEY) || "{}") || {};
+      // Переносимо єдину збережену гру зі старої версії застосунку
+      const legacyRaw = localStorage.getItem(SESSION_KEY);
+      if (legacyRaw) {
+        const legacy = JSON.parse(legacyRaw);
+        if (legacy && legacy.mode) {
+          const slot = getSlot(legacy.mode, legacy.subjectId);
+          if (!map[slot]) map[slot] = legacy;
+        }
         localStorage.removeItem(SESSION_KEY);
-      } else {
-        localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+        localStorage.setItem(SESSIONS_KEY, JSON.stringify(map));
       }
+    } catch {
+      map = {};
+    }
+    return map;
+  }
+
+  function writeSessionsMap(map) {
+    try {
+      localStorage.setItem(SESSIONS_KEY, JSON.stringify(map));
     } catch (e) {
       console.warn("Не вдалося зберегти активну сесію:", e);
     }
   }
 
-  function loadActiveSession() {
-    try {
-      const raw = localStorage.getItem(SESSION_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (!parsed || !Array.isArray(parsed.questionIds) || parsed.questionIds.length === 0) {
-        return null;
-      }
-      // Ігноруємо збережену гру, якщо її предмета більше немає в базі
-      if (parsed.mode === "single" && !SUBJECTS.some((s) => s.id === parsed.subjectId)) {
-        return null;
-      }
-      if (!parsed.questionIds.every((cid) => findQuestionByCompositeId(String(cid)))) {
-        return null;
-      }
-      return parsed;
-    } catch {
-      return null;
-    }
+  function saveActiveSession(session) {
+    if (!session) return;
+    const map = readSessionsMap();
+    map[getSlot(session.mode, session.subjectId)] = session;
+    writeSessionsMap(map);
+  }
+
+  function clearSession(slot) {
+    const map = readSessionsMap();
+    delete map[slot];
+    writeSessionsMap(map);
+  }
+
+  function clearAllSessions() {
+    writeSessionsMap({});
+  }
+
+  function isValidSession(parsed) {
+    if (!parsed || !Array.isArray(parsed.questionIds) || parsed.questionIds.length === 0) return false;
+    // Ігноруємо збережену гру, якщо її предмета більше немає в базі
+    if (parsed.mode === "single" && !SUBJECTS.some((s) => s.id === parsed.subjectId)) return false;
+    return parsed.questionIds.every((cid) => findQuestionByCompositeId(String(cid)));
+  }
+
+  function loadSession(slot) {
+    const parsed = readSessionsMap()[slot];
+    return isValidSession(parsed) ? parsed : null;
+  }
+
+  // Усі збережені ігри, окрім предметних (їх видно на картках предметів)
+  function listGeneralSessions() {
+    const map = readSessionsMap();
+    return Object.entries(map).filter(([slot, sess]) => !slot.startsWith("single:") && isValidSession(sess));
+  }
+
+  // Скільки питань уже пройдено у збереженій грі
+  function sessionDone(session) {
+    return Object.keys(session.results || {}).length + (session.locked || []).length;
   }
 
   // --- Налаштування: чи показувати правильні відповіді під час симуляції КРОК (в інших режимах — завжди) ---
@@ -536,7 +577,7 @@
   // --- Екран 1: Головне меню ---
   function renderHome() {
     const stats = loadStatsSync();
-    const savedSession = loadActiveSession();
+    const generalSessions = listGeneralSessions();
     const dbWarningHtml =
       ALL_QUESTIONS.length === 0
         ? `
@@ -548,28 +589,34 @@
       </div>`
         : "";
 
-    const resumeHtml = savedSession
-      ? `
+    const resumeHtml = generalSessions
+      .map(
+        ([slot, sess]) => `
       <div class="card resume-card">
         <div>
           <strong>Є незавершена гра</strong>
           <div class="muted">
-            ${escapeHtml(getModeLabel(savedSession.mode, savedSession.subjectId))}
-            · Питання ${savedSession.currentIndex + 1} з ${savedSession.questionIds.length}
-            ${savedSession.showAnswers === false ? "" : `· Бали: ${savedSession.score}`}
+            ${escapeHtml(getModeLabel(sess.mode, sess.subjectId))}
+            · Питання ${sess.currentIndex + 1} з ${sess.questionIds.length}
+            ${sess.showAnswers === false ? "" : `· Бали: ${sess.score}`}
           </div>
         </div>
         <div class="row-actions">
-          <button id="btn-resume" class="btn btn-primary" type="button">Продовжити гру</button>
-          <button id="btn-discard-session" class="btn btn-secondary" type="button">Скасувати</button>
+          <button class="btn btn-primary btn-resume" data-slot="${escapeHtml(slot)}" type="button">Продовжити гру</button>
+          <button class="btn btn-secondary btn-discard-session" data-slot="${escapeHtml(slot)}" type="button">Скасувати</button>
         </div>
       </div>`
-      : "";
+      )
+      .join("");
 
     const subjectsHtml = SUBJECTS.map((subj) => {
       const totalInDb = ALL_QUESTIONS.filter((q) => q.subjectId === subj.id).length;
       const st = stats.bySubject[subj.id] || { answered: 0, correct: 0 };
       const wrong = Math.max(0, st.answered - st.correct);
+      const saved = loadSession(getSlot("single", subj.id));
+      const progressHtml = saved
+        ? `<div class="subject-progress">▶ Збережено: пройдено ${sessionDone(saved)} з ${saved.questionIds.length}</div>`
+        : "";
 
       return `
         <div class="subject-card" data-subject="${escapeHtml(subj.id)}" role="button" tabindex="0">
@@ -579,6 +626,7 @@
             <span class="stat-bad">❌ Неправильно: <strong>${wrong}</strong></span>
           </div>
           <div class="muted">Тестів у базі: ${totalInDb}</div>
+          ${progressHtml}
           <button class="btn-link danger subject-reset" data-reset="${escapeHtml(subj.id)}" type="button">Скинути результат</button>
         </div>
       `;
@@ -665,7 +713,7 @@
     });
 
     document.getElementById("btn-start-all")?.addEventListener("click", () => {
-      startNewGame("all", null);
+      showResumeChoice("all", null);
     });
 
     document.getElementById("chk-show-answers")?.addEventListener("change", (e) => {
@@ -673,13 +721,11 @@
     });
 
     document.getElementById("btn-start-sim")?.addEventListener("click", () => {
-      // Щоб випадково не втратити прогрес незавершеної гри (зокрема симуляції)
-      if (savedSession && !confirm("Незавершену гру буде втрачено. Почати симуляцію?")) return;
-      startNewGame(SIM_MODE, null);
+      showResumeChoice(SIM_MODE, null);
     });
 
     document.querySelectorAll(".subject-card").forEach((card) => {
-      const start = () => startNewGame("single", card.dataset.subject);
+      const start = () => showResumeChoice("single", card.dataset.subject);
       card.addEventListener("click", start);
       card.addEventListener("keydown", (e) => {
         if (e.target === card && (e.key === "Enter" || e.key === " ")) {
@@ -696,42 +742,102 @@
       });
     });
 
-    document.getElementById("btn-resume")?.addEventListener("click", () => {
-      const restored = loadActiveSession();
-      if (restored) {
-        upgradeSession(restored);
-        activeSession = restored;
-        renderQuestion();
-      }
+    document.querySelectorAll(".btn-resume").forEach((btn) => {
+      btn.addEventListener("click", () => resumeSession(loadSession(btn.dataset.slot)));
     });
 
-    document.getElementById("btn-discard-session")?.addEventListener("click", () => {
-      saveActiveSession(null);
-      renderHome();
+    document.querySelectorAll(".btn-discard-session").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        clearSession(btn.dataset.slot);
+        renderHome();
+      });
     });
 
     document.getElementById("btn-clear-stats")?.addEventListener("click", () => {
       if (confirm("Видалити всю збережену статистику гравця?")) {
         const fresh = getDefaultStats();
         saveStats(fresh);
-        saveActiveSession(null);
+        clearAllSessions();
         renderHome();
       }
     });
   }
 
-  // Скидає лічильники правильних/неправильних відповідей одного предмета
-  function resetSubjectStats(subjectId) {
-    if (!confirm(`Скинути результат з предмета «${getSubjectName(subjectId)}» і почати рахувати спочатку?`)) {
-      return;
-    }
+  // Обнуляє лічильники правильних/неправильних відповідей одного предмета
+  function clearSubjectStats(subjectId) {
     const stats = loadStatsSync();
     const st = stats.bySubject[subjectId] || { answered: 0, correct: 0 };
     stats.totalAnswered = Math.max(0, (stats.totalAnswered || 0) - st.answered);
     stats.totalCorrect = Math.max(0, (stats.totalCorrect || 0) - st.correct);
     stats.bySubject[subjectId] = { answered: 0, correct: 0 };
     saveStats(stats);
+  }
+
+  // Кнопка «Скинути результат» на картці предмета: лічильники та збережене проходження
+  function resetSubjectStats(subjectId) {
+    if (!confirm(`Скинути результат з предмета «${getSubjectName(subjectId)}» і почати рахувати спочатку?`)) {
+      return;
+    }
+    clearSubjectStats(subjectId);
+    clearSession(getSlot("single", subjectId));
     renderHome();
+  }
+
+  function resumeSession(session) {
+    if (!session) {
+      renderHome();
+      return;
+    }
+    upgradeSession(session);
+    activeSession = session;
+    renderQuestion();
+    window.scrollTo(0, 0);
+  }
+
+  // Якщо є збережена гра — пропонує «Продовжити» або «Скинути прогрес», інакше одразу починає нову
+  function showResumeChoice(mode, subjectId) {
+    const slot = getSlot(mode, subjectId);
+    const saved = loadSession(slot);
+    if (!saved) {
+      startNewGame(mode, subjectId);
+      return;
+    }
+
+    const isSubject = mode === "single";
+    const title = getModeLabel(mode, subjectId);
+    const overlay = document.createElement("div");
+    overlay.className = "modal-overlay";
+    overlay.innerHTML = `
+      <div class="modal card" role="dialog" aria-modal="true">
+        <h3>${escapeHtml(title)}</h3>
+        <p class="muted">Є збережений прогрес: пройдено ${sessionDone(saved)} з ${saved.questionIds.length} питань.</p>
+        <div class="stack-actions">
+          <button id="modal-continue" class="btn btn-primary" type="button">Продовжити</button>
+          <button id="modal-reset" class="btn btn-secondary" type="button">Скинути прогрес</button>
+          <button id="modal-cancel" class="btn-link" type="button">Скасувати</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const close = () => overlay.remove();
+
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) close();
+    });
+    overlay.querySelector("#modal-cancel").addEventListener("click", close);
+    overlay.querySelector("#modal-continue").addEventListener("click", () => {
+      close();
+      resumeSession(saved);
+    });
+    overlay.querySelector("#modal-reset").addEventListener("click", () => {
+      const text = isSubject
+        ? `Скинути прогрес з предмета «${title}»? Збережене проходження та лічильники правильних і неправильних відповідей буде обнулено, тест почнеться спочатку.`
+        : `Скинути збережений прогрес («${title}») і почати спочатку?`;
+      if (!confirm(text)) return;
+      close();
+      clearSession(slot);
+      if (isSubject) clearSubjectStats(subjectId);
+      startNewGame(mode, subjectId);
+    });
   }
 
   // --- Запуск нової гри ---
@@ -1092,7 +1198,7 @@
     const finishedSubject = activeSession.subjectId;
     const finishedShowAnswers = activeSession.showAnswers !== false;
 
-    saveActiveSession(null);
+    clearSession(getSlot(finishedMode, finishedSubject));
     activeSession = null;
 
     appEl.innerHTML = `

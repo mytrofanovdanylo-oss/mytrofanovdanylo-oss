@@ -577,3 +577,39 @@ html[data-theme="white-purple"] {
   border-radius: 11px;
   border: 1px solid rgba(128, 128, 128, 0.4);
 }
+
+/* Збережений прогрес на картці предмета */
+.subject-progress {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+/* Вікно вибору: продовжити чи скинути прогрес */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.5);
+}
+.modal {
+  width: 100%;
+  max-width: 420px;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.modal .btn-link {
+  align-self: center;
+  padding: 6px;
+  font-size: 14px;
+}
