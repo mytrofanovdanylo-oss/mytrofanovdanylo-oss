@@ -850,14 +850,6 @@
         ? `<div class="explanation"><strong>Пояснення:</strong> ${escapeHtml(q.explanation)}</div>`
         : "";
 
-    let noteText = "";
-    if (isLocked) {
-      noteText = "На це питання ви вже відповіли до оновлення застосунку, тому змінити відповідь не можна.";
-    } else if (reveal && isAnswered) {
-      noteText = "Відповідь можна змінити, але в результат зараховано вашу першу відповідь.";
-    }
-    const noteHtml = noteText ? `<p class="muted answer-note">${noteText}</p>` : "";
-
     const navHtml = `
       <div class="quiz-nav">
         <button id="btn-prev" class="btn btn-secondary" type="button" ${step === 1 ? "disabled" : ""}>
