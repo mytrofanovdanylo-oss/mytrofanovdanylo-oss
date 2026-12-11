@@ -613,19 +613,6 @@
       ${resumeHtml}
 
       <section class="card">
-        <strong>🎨 Тема оформлення</strong>
-        <div class="theme-grid">
-          ${THEMES.map(
-            (t) => `
-            <button class="theme-btn ${t.id === currentTheme ? "active" : ""}" data-theme-id="${t.id}" type="button" aria-pressed="${t.id === currentTheme}">
-              <span class="theme-swatch" style="background: ${t.swatch}"></span>
-              ${escapeHtml(t.name)}
-            </button>`
-          ).join("")}
-        </div>
-      </section>
-
-      <section class="card">
         <button id="btn-start-all" class="btn btn-primary btn-lg" type="button">
           🔀 Грати: Усі предмети загалом
         </button>
@@ -651,6 +638,19 @@
       </section>
 
       ${historyHtml}
+
+      <section class="card">
+        <strong>🎨 Тема оформлення</strong>
+        <div class="theme-grid">
+          ${THEMES.map(
+            (t) => `
+            <button class="theme-btn ${t.id === currentTheme ? "active" : ""}" data-theme-id="${t.id}" type="button" aria-pressed="${t.id === currentTheme}">
+              <span class="theme-swatch" style="background: ${t.swatch}"></span>
+              ${escapeHtml(t.name)}
+            </button>`
+          ).join("")}
+        </div>
+      </section>
     `;
 
     document.querySelectorAll(".theme-btn").forEach((btn) => {
