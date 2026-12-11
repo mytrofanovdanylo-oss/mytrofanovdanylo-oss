@@ -450,6 +450,63 @@
     }
   }
 
+  // --- Теми оформлення ---
+  // swatch — градієнт для превʼю кнопки; самі кольори задані в style.css (html[data-theme="..."])
+  const THEMES = [
+    { id: "auto", name: "Авто", swatch: "linear-gradient(90deg, #ffffff 50%, #1e293b 50%)" },
+    { id: "bw", name: "Чорно-біла", swatch: "linear-gradient(90deg, #ffffff 50%, #000000 50%)" },
+    { id: "pink-white", name: "Рожево-біла", swatch: "linear-gradient(90deg, #ffffff 50%, #ec4899 50%)" },
+    { id: "pink-dark", name: "Рожево-темно-сіра", swatch: "linear-gradient(90deg, #2c2c32 50%, #f472b6 50%)" },
+    { id: "blue-white", name: "Синьо-біла", swatch: "linear-gradient(90deg, #ffffff 50%, #2563eb 50%)" },
+    { id: "blue-gray", name: "Синьо-сіра", swatch: "linear-gradient(90deg, #dfe3e8 50%, #2563eb 50%)" },
+    { id: "white-purple", name: "Біло-фіолетова", swatch: "linear-gradient(90deg, #ffffff 50%, #7c3aed 50%)" },
+  ];
+  const THEME_KEY = `krok1_pharmacy_theme_${playerId}`;
+  let currentTheme = "auto";
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (THEMES.some((t) => t.id === saved)) currentTheme = saved;
+  } catch {
+    // сховище недоступне — залишаємо «Авто»
+  }
+
+  function rgbToHex(rgb) {
+    const m = String(rgb).match(/\d+/g);
+    if (!m || m.length < 3) return null;
+    return "#" + m.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("");
+  }
+
+  function applyTheme(id) {
+    if (id === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", id);
+    // Фарбуємо шапку й фон Telegram під обрану тему
+    try {
+      if (id === "auto") {
+        tg?.setHeaderColor?.("bg_color");
+        tg?.setBackgroundColor?.("bg_color");
+      } else {
+        const hex = rgbToHex(getComputedStyle(document.body).backgroundColor);
+        if (hex) {
+          tg?.setHeaderColor?.(hex);
+          tg?.setBackgroundColor?.(hex);
+        }
+      }
+    } catch {
+      // старі клієнти Telegram не підтримують зміну кольорів
+    }
+  }
+
+  function setTheme(id) {
+    currentTheme = id;
+    try {
+      localStorage.setItem(THEME_KEY, id);
+    } catch (e) {
+      console.warn("Не вдалося зберегти тему:", e);
+    }
+    applyTheme(id);
+  }
+  applyTheme(currentTheme);
+
   // --- Стан поточної гри ---
   let activeSession = null;
 
@@ -556,6 +613,19 @@
       ${resumeHtml}
 
       <section class="card">
+        <strong>🎨 Тема оформлення</strong>
+        <div class="theme-grid">
+          ${THEMES.map(
+            (t) => `
+            <button class="theme-btn ${t.id === currentTheme ? "active" : ""}" data-theme-id="${t.id}" type="button" aria-pressed="${t.id === currentTheme}">
+              <span class="theme-swatch" style="background: ${t.swatch}"></span>
+              ${escapeHtml(t.name)}
+            </button>`
+          ).join("")}
+        </div>
+      </section>
+
+      <section class="card">
         <button id="btn-start-all" class="btn btn-primary btn-lg" type="button">
           🔀 Грати: Усі предмети загалом
         </button>
@@ -582,6 +652,17 @@
 
       ${historyHtml}
     `;
+
+    document.querySelectorAll(".theme-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setTheme(btn.dataset.themeId);
+        document.querySelectorAll(".theme-btn").forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-pressed", String(on));
+        });
+      });
+    });
 
     document.getElementById("btn-start-all")?.addEventListener("click", () => {
       startNewGame("all", null);
