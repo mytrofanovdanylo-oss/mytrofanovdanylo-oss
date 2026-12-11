@@ -504,3 +504,13 @@ main#app {
 .option-btn.incorrect.selected {
   box-shadow: 0 0 0 2px var(--err);
 }
+/* Перемикач показу відповідей усередині картки симуляції */
+.sim-setting {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border, rgba(128, 128, 128, 0.25));
+}
+
+.quiz-nav .btn {
+  flex: 1;
+}

@@ -432,7 +432,7 @@
     }
   }
 
-  // --- Налаштування: чи показувати правильні відповіді під час тесту ---
+  // --- Налаштування: чи показувати правильні відповіді під час симуляції КРОК (в інших режимах — завжди) ---
   const SHOW_ANSWERS_KEY = `krok1_pharmacy_show_answers_${playerId}`;
   let showAnswersPref = true;
   try {
@@ -555,14 +555,6 @@
 
       ${resumeHtml}
 
-      <label class="card setting-row">
-        <span>
-          <strong>Показувати відповіді під час тесту</strong>
-          <span class="muted setting-hint">Якщо вимкнено, ви побачите лише результат у кінці</span>
-        </span>
-        <input id="chk-show-answers" type="checkbox" ${showAnswersPref ? "checked" : ""} />
-      </label>
-
       <section class="card">
         <button id="btn-start-all" class="btn btn-primary btn-lg" type="button">
           🔀 Грати: Усі предмети загалом
@@ -574,6 +566,13 @@
           🎓 ${SIM_TITLE}
         </button>
         <div class="muted">${SIM_TOTAL} питань · розподіл за предметами у відсотках</div>
+        <label class="setting-row sim-setting">
+          <span>
+            <strong>Показувати відповіді під час симуляції</strong>
+            <span class="muted setting-hint">Якщо вимкнено, ви побачите лише результат у кінці</span>
+          </span>
+          <input id="chk-show-answers" type="checkbox" ${showAnswersPref ? "checked" : ""} />
+        </label>
       </section>
 
       <h2 class="section-title">Оберіть предмет (${SUBJECTS.length}):</h2>
@@ -655,7 +654,9 @@
   }
 
   // --- Запуск нової гри ---
-  function startNewGame(mode, subjectId, mistakeIds = [], showAnswers = showAnswersPref) {
+  function startNewGame(mode, subjectId, mistakeIds = [], showAnswers) {
+    // Налаштування діє лише для симуляції КРОК; в усіх інших режимах відповіді показуються завжди
+    if (showAnswers === undefined) showAnswers = mode === SIM_MODE ? showAnswersPref : true;
     let shuffled;
     if (mode === MISTAKES_MODE) {
       shuffled = shuffle(mistakeIds.map(findQuestionByCompositeId).filter(Boolean));
@@ -689,7 +690,8 @@
       score: 0,
       streak: 0,
       showAnswers,
-      answers: {}, // "предмет::номер" -> обраний варіант
+      answers: {}, // "предмет::номер" -> підтверджений варіант
+      pending: {}, // "предмет::номер" -> обраний, але ще не підтверджений варіант
       results: {}, // "предмет::номер" -> true (правильно) / false (помилка)
       order: [],
       locked: [],
@@ -713,6 +715,8 @@
 
   // Доповнює ігри, збережені попередніми версіями застосунку
   function upgradeSession(session) {
+    // Гри, збережені до появи кнопки «Підтвердити»: усі наявні відповіді вважаються підтвердженими
+    session.pending = session.pending || {};
     if (session.answers) return;
     session.answers = {};
     session.results = session.results || {};
@@ -738,37 +742,44 @@
     return { current, best };
   }
 
-  function selectAnswer(compositeId, q, chosen) {
+  // Вибір варіанта: відповідь ще не зараховується, її потрібно підтвердити кнопкою
+  function pickAnswer(compositeId, chosen) {
     const session = activeSession;
-    if (session.locked.includes(compositeId) || session.answers[compositeId] === chosen) return;
+    if (compositeId in session.answers || session.locked.includes(compositeId)) return;
+    if (session.pending[compositeId] === chosen) return;
+    session.pending[compositeId] = chosen;
+    saveActiveSession(session);
+    renderQuestion();
+  }
+
+  // Підтвердження відповіді: зараховує її, блокує зміну і відкриває правильну відповідь та навігацію
+  function confirmAnswer(compositeId, q) {
+    const session = activeSession;
+    const chosen = session.pending[compositeId];
+    if (chosen === undefined || compositeId in session.answers || session.locked.includes(compositeId)) return;
 
     const reveal = session.showAnswers !== false;
-    const isFirst = !(compositeId in session.results);
-    const wasCorrect = session.results[compositeId] === true;
+    const isCorrect = chosen === q.correct;
     session.answers[compositeId] = chosen;
+    delete session.pending[compositeId];
+    session.results[compositeId] = isCorrect;
+    session.order.push(compositeId);
 
-    if (isFirst || !reveal) {
-      const isCorrect = chosen === q.correct;
-      session.results[compositeId] = isCorrect;
-      if (isFirst) session.order.push(compositeId);
-
-      // Кожне питання враховується у статистиці один раз; зміна відповіді лише виправляє результат
-      const stats = loadStatsSync();
-      const st = (stats.bySubject[q.subjectId] ||= { answered: 0, correct: 0 });
-      if (isFirst) {
-        stats.totalAnswered += 1;
-        st.answered += 1;
-      }
-      const delta = Number(isCorrect) - Number(wasCorrect);
-      stats.totalCorrect = Math.max(0, stats.totalCorrect + delta);
-      st.correct = Math.min(st.answered, Math.max(0, st.correct + delta));
-
-      session.score = session.legacyScore + Object.values(session.results).filter(Boolean).length;
-      session.streak = getStreaks(session).current;
-      // Без показу відповідей найкраща серія рахується після завершення тесту
-      if (reveal) stats.bestStreak = Math.max(stats.bestStreak || 0, session.streak);
-      saveStats(stats);
+    // Кожне питання враховується у статистиці один раз
+    const stats = loadStatsSync();
+    const st = (stats.bySubject[q.subjectId] ||= { answered: 0, correct: 0 });
+    stats.totalAnswered += 1;
+    st.answered += 1;
+    if (isCorrect) {
+      stats.totalCorrect += 1;
+      st.correct = Math.min(st.answered, st.correct + 1);
     }
+
+    session.score = session.legacyScore + Object.values(session.results).filter(Boolean).length;
+    session.streak = getStreaks(session).current;
+    // Без показу відповідей найкраща серія рахується після завершення тесту
+    if (reveal) stats.bestStreak = Math.max(stats.bestStreak || 0, session.streak);
+    saveStats(stats);
 
     saveActiveSession(session);
     renderQuestion();
@@ -809,9 +820,11 @@
     // У старих збережених іграх поля showAnswers немає — для них відповіді показуються
     const reveal = activeSession.showAnswers !== false;
 
-    const chosenKey = activeSession.answers[compositeId];
-    const isAnswered = chosenKey !== undefined;
+    const confirmedKey = activeSession.answers[compositeId];
     const isLocked = activeSession.locked.includes(compositeId);
+    // Питання завершене, якщо відповідь підтверджено (або це стара гра, де відповідь уже не змінити)
+    const isAnswered = confirmedKey !== undefined || isLocked;
+    const chosenKey = isAnswered ? confirmedKey : activeSession.pending[compositeId];
 
     const optionsEntries = Object.entries(q.options);
     const optionsHtml = optionsEntries
@@ -828,7 +841,7 @@
             data-key="${escapeHtml(key)}"
             type="button"
             aria-pressed="${key === chosenKey}"
-            ${isLocked ? "disabled" : ""}
+            ${isAnswered ? "disabled" : ""}
           >
             <strong>${escapeHtml(key)}.</strong>
             ${val ? escapeHtml(val) : ""}
@@ -850,13 +863,12 @@
         ? `<div class="explanation"><strong>Пояснення:</strong> ${escapeHtml(q.explanation)}</div>`
         : "";
 
-    let noteText = "";
-    if (isLocked) {
-      noteText = "На це питання ви вже відповіли до оновлення застосунку, тому змінити відповідь не можна.";
-    } else if (reveal && isAnswered) {
-      noteText = "Відповідь можна змінити, але в результат зараховано вашу першу відповідь.";
-    }
-    const noteHtml = noteText ? `<p class="muted answer-note">${noteText}</p>` : "";
+    const confirmHtml = `
+      <div class="quiz-nav">
+        <button id="btn-confirm" class="btn btn-primary" type="button" ${chosenKey === undefined ? "disabled" : ""}>
+          Підтвердити
+        </button>
+      </div>`;
 
     const navHtml = `
       <div class="quiz-nav">
@@ -886,9 +898,8 @@
         ${optionsHtml}
       </section>
 
-      ${noteHtml}
       ${expHtml}
-      ${navHtml}
+      ${isAnswered ? navHtml : confirmHtml}
     `;
 
     document.getElementById("btn-exit-save")?.addEventListener("click", () => {
@@ -898,8 +909,10 @@
     });
 
     document.querySelectorAll(".option-btn").forEach((btn) => {
-      btn.addEventListener("click", () => selectAnswer(compositeId, q, btn.dataset.key));
+      btn.addEventListener("click", () => pickAnswer(compositeId, btn.dataset.key));
     });
+
+    document.getElementById("btn-confirm")?.addEventListener("click", () => confirmAnswer(compositeId, q));
 
     document.getElementById("btn-prev")?.addEventListener("click", () => {
       if (activeSession.currentIndex > 0) goToQuestion(activeSession.currentIndex - 1);
