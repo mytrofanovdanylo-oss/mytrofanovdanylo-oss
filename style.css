@@ -709,3 +709,39 @@ html[data-theme="tiger"] body {
   background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22160%22%20height%3D%22160%22%3E%3Cg%20opacity%3D%22.35%22%3E%3Cg%20fill%3D%22%2324130a%22%3E%3Cpath%20d%3D%22M0%2014C30%2016%2055%2026%2078%2040C50%2036%2028%2030%200%2034Z%22/%3E%3Cpath%20d%3D%22M160%2030C132%2040%20120%2058%2088%2066C116%2068%20138%2058%20160%2054Z%22/%3E%3Cpath%20d%3D%22M0%2082C26%2078%2044%2090%2058%20106C36%2096%2020%2098%200%20100Z%22/%3E%3Cpath%20d%3D%22M160%20104C130%20100%20108%20112%2090%20138C112%20124%20138%20122%20160%20126Z%22/%3E%3Cpath%20d%3D%22M62%200C70%2012%2072%2022%2068%2034C62%2022%2056%2012%2046%200Z%22/%3E%3Cpath%20d%3D%22M46%20160C54%20148%2056%20138%2068%20128C66%20140%2066%20150%2062%20160Z%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
   background-attachment: fixed;
 }
+
+/* Темно-рожевий леопард */
+html[data-theme="pink-leopard"] {
+  --bg: #4a0f2c; --card: #2a0a1b; --text: #ffeaf3; --muted: #e3a9c4;
+  --accent: #ff6fae; --accent-text: #2b0616; --border: #7a2650;
+  --ok: #4ade80; --err: #ff8a80;
+  color-scheme: dark;
+}
+html[data-theme="pink-leopard"] body {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22140%22%20height%3D%22140%22%3E%3Cg%20opacity%3D%22.7%22%3E%3Cg%20transform%3D%22translate%2820%2022%29%20rotate%280%29%20scale%281%29%22%3E%3Cpath%20fill%3D%22%23c9306f%22%20d%3D%22M-9-6C-3-12%208-9%2010-1S3%2011-5%208-14-1-9-6Z%22/%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%230d0308%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20d%3D%22M-13-3C-13-11-5-14%201-13M9-10C14-6%2015%201%2012%206M5%2012C-1%2014-8%2012-11%207%22/%3E%3C/g%3E%3Cg%20transform%3D%22translate%2868%2014%29%20rotate%2870%29%20scale%280.7%29%22%3E%3Cpath%20fill%3D%22%23c9306f%22%20d%3D%22M-9-6C-3-12%208-9%2010-1S3%2011-5%208-14-1-9-6Z%22/%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%230d0308%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20d%3D%22M-13-3C-13-11-5-14%201-13M9-10C14-6%2015%201%2012%206M5%2012C-1%2014-8%2012-11%207%22/%3E%3C/g%3E%3Cg%20transform%3D%22translate%28108%2040%29%20rotate%28140%29%20scale%281.1%29%22%3E%3Cpath%20fill%3D%22%23c9306f%22%20d%3D%22M-9-6C-3-12%208-9%2010-1S3%2011-5%208-14-1-9-6Z%22/%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%230d0308%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20d%3D%22M-13-3C-13-11-5-14%201-13M9-10C14-6%2015%201%2012%206M5%2012C-1%2014-8%2012-11%207%22/%3E%3C/g%3E%3Cg%20transform%3D%22translate%2846%2062%29%20rotate%28220%29%20scale%280.85%29%22%3E%3Cpath%20fill%3D%22%23c9306f%22%20d%3D%22M-9-6C-3-12%208-9%2010-1S3%2011-5%208-14-1-9-6Z%22/%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%230d0308%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20d%3D%22M-13-3C-13-11-5-14%201-13M9-10C14-6%2015%201%2012%206M5%2012C-1%2014-8%2012-11%207%22/%3E%3C/g%3E%3Cg%20transform%3D%22translate%2814%20104%29%20rotate%28300%29%20scale%280.9%29%22%3E%3Cpath%20fill%3D%22%23c9306f%22%20d%3D%22M-9-6C-3-12%208-9%2010-1S3%2011-5%208-14-1-9-6Z%22/%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%230d0308%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20d%3D%22M-13-3C-13-11-5-14%201-13M9-10C14-6%2015%201%2012%206M5%2012C-1%2014-8%2012-11%207%22/%3E%3C/g%3E%3Cg%20transform%3D%22translate%2878%2092%29%20rotate%2830%29%20scale%281.05%29%22%3E%3Cpath%20fill%3D%22%23c9306f%22%20d%3D%22M-9-6C-3-12%208-9%2010-1S3%2011-5%208-14-1-9-6Z%22/%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%230d0308%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20d%3D%22M-13-3C-13-11-5-14%201-13M9-10C14-6%2015%201%2012%206M5%2012C-1%2014-8%2012-11%207%22/%3E%3C/g%3E%3Cg%20transform%3D%22translate%28118%20116%29%20rotate%28180%29%20scale%280.65%29%22%3E%3Cpath%20fill%3D%22%23c9306f%22%20d%3D%22M-9-6C-3-12%208-9%2010-1S3%2011-5%208-14-1-9-6Z%22/%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%230d0308%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20d%3D%22M-13-3C-13-11-5-14%201-13M9-10C14-6%2015%201%2012%206M5%2012C-1%2014-8%2012-11%207%22/%3E%3C/g%3E%3Cg%20transform%3D%22translate%2852%20122%29%20rotate%28110%29%20scale%280.6%29%22%3E%3Cpath%20fill%3D%22%23c9306f%22%20d%3D%22M-9-6C-3-12%208-9%2010-1S3%2011-5%208-14-1-9-6Z%22/%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%230d0308%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20d%3D%22M-13-3C-13-11-5-14%201-13M9-10C14-6%2015%201%2012%206M5%2012C-1%2014-8%2012-11%207%22/%3E%3C/g%3E%3Cg%20fill%3D%22%230d0308%22%3E%3Ccircle%20cx%3D%2288%22%20cy%3D%2252%22%20r%3D%223%22/%3E%3Ccircle%20cx%3D%2234%22%20cy%3D%2286%22%20r%3D%222.5%22/%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%22130%22%20r%3D%223%22/%3E%3Ccircle%20cx%3D%22128%22%20cy%3D%2278%22%20r%3D%222.5%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  background-attachment: fixed;
+}
+
+/* Remielle */
+html[data-theme="remielle"] {
+  --bg: #efeaf4; --card: #fffdfd; --text: #231a2c; --muted: #665572;
+  --accent: #b52a66; --accent-text: #ffffff; --border: #cdbfda;
+  color-scheme: light;
+}
+html[data-theme="remielle"] body {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22130%22%20height%3D%22130%22%3E%3Cg%20fill%3D%22%23d6457f%22%20opacity%3D%22.3%22%3E%3Cpath%20d%3D%22M30%2014Q33%2029%2046%2032Q33%2035%2030%2050Q27%2035%2014%2032Q27%2029%2030%2014Z%22/%3E%3Cpath%20d%3D%22M98%2076Q100%2086%20108%2088Q100%2090%2098%20100Q96%2090%2088%2088Q96%2086%2098%2076Z%22/%3E%3Ccircle%20cx%3D%2292%22%20cy%3D%2226%22%20r%3D%222.5%22/%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%22104%22%20r%3D%223%22/%3E%3C/g%3E%3C/svg%3E"), linear-gradient(160deg, #fbe4ee 0%, #efeaf4 45%, #dcdaea 100%);
+  background-attachment: fixed;
+}
+
+/* Tequila Sunrise */
+html[data-theme="tequila"] {
+  --bg: #ffb03a; --card: #fff8ec; --text: #3a1208; --muted: #7a3a1c;
+  --accent: #b8251b; --accent-text: #ffffff; --border: #f0a15a;
+  color-scheme: light;
+}
+html[data-theme="tequila"] body {
+  background-image: linear-gradient(180deg, #ffd84d 0%, #ffab2e 40%, #ff6a2b 70%, #d9263e 100%);
+  background-attachment: fixed;
+}
+html[data-theme="tequila"] body { --muted: #3a1208; }
+html[data-theme="tequila"] .card, html[data-theme="tequila"] .subject-card { --muted: #7a3a1c; }
