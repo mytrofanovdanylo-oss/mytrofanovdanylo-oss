@@ -360,7 +360,14 @@
     // Якщо відкрито в Telegram Mini App — дублюємо у Telegram CloudStorage
     if (tg?.CloudStorage) {
       try {
-        tg.CloudStorage.setItem("krok1_stats", JSON.stringify(stats));
+        // CloudStorage приймає не більше 4096 символів на значення — відкидаємо найстаріші записи історії
+        const cloud = { ...stats, history: [...stats.history] };
+        let json = JSON.stringify(cloud);
+        while (json.length > 4096 && cloud.history.length > 0) {
+          cloud.history.pop();
+          json = JSON.stringify(cloud);
+        }
+        tg.CloudStorage.setItem("krok1_stats", json);
       } catch (e) {
         console.warn("Помилка запису в Telegram CloudStorage:", e);
       }
@@ -501,6 +508,15 @@
     { id: "blue-white", name: "Синьо-біла", swatch: "linear-gradient(90deg, #ffffff 50%, #2563eb 50%)" },
     { id: "blue-gray", name: "Синьо-сіра", swatch: "linear-gradient(90deg, #dfe3e8 50%, #2563eb 50%)" },
     { id: "white-purple", name: "Біло-фіолетова", swatch: "linear-gradient(90deg, #ffffff 50%, #7c3aed 50%)" },
+    { id: "mint", name: "Мʼятна", swatch: "linear-gradient(90deg, #ffffff 50%, #0f766e 50%)" },
+    { id: "sakura", name: "Сакура", swatch: "linear-gradient(90deg, #fffbfc 50%, #b83b63 50%)" },
+    { id: "peach", name: "Персикова", swatch: "linear-gradient(90deg, #ffffff 50%, #c2451e 50%)" },
+    { id: "coffee", name: "Кавова", swatch: "linear-gradient(90deg, #faf5ef 50%, #7a4a2b 50%)" },
+    { id: "ocean", name: "Океан", swatch: "linear-gradient(90deg, #0f3042 50%, #38bdf8 50%)" },
+    { id: "forest", name: "Лісова", swatch: "linear-gradient(90deg, #183024 50%, #86d993 50%)" },
+    { id: "lavender-night", name: "Лавандова ніч", swatch: "linear-gradient(90deg, #241e3f 50%, #b7a4ff 50%)" },
+    { id: "amoled", name: "Опівнічна (AMOLED)", swatch: "linear-gradient(90deg, #000000 50%, #ffb454 50%)" },
+    { id: "cherry", name: "Вишнева", swatch: "linear-gradient(90deg, #33141f 50%, #ff7a93 50%)" },
   ];
   const THEME_KEY = `krok1_pharmacy_theme_${playerId}`;
   let currentTheme = "auto";
@@ -584,7 +600,7 @@
       <div class="card" style="border-color: var(--err); color: var(--err);">
         <strong>⚠️ Базу тестів не завантажено</strong>
         <div class="muted" style="margin-top: 4px; color: var(--text);">
-          Перевірте, чи файл <code>tests.js</code> знаходиться у правильній теці та не містить обірваного рядка у кінці файлу (має закінчуватися на <code>];</code>).
+          Перевірте, чи файл <code>tests.js</code> лежить у теці <code>data/</code> (або поруч з <code>index.html</code>) і чи немає в ньому синтаксичної помилки.
         </div>
       </div>`
         : "";
@@ -854,7 +870,16 @@
     } else if (mode === SIM_MODE) {
       shuffled = buildSimulationQuestions();
       if (!shuffled) {
-        alert("У базі недостатньо запитань для симуляції.");
+        const names = {
+          farmakologiya: "фармакологія", organichna: "органічна хімія", analitychna: "аналітична хімія",
+          fizkolo: "фізколоїдна хімія", botanika: "ботаніка", mikrobiologiya: "мікробіологія",
+          patofiz: "патофізіологія", biokhimiya: "біохімія",
+        };
+        const lacking = Object.entries(SIM_DISTRIBUTION)
+          .filter(([key, percent]) =>
+            takeUnique(ALL_QUESTIONS.filter((q) => q.subjectKey === key)).length < (SIM_TOTAL * percent) / 100)
+          .map(([key]) => names[key] || key);
+        alert(`Для симуляції бракує запитань з предметів: ${lacking.join(", ")}.`);
         return;
       }
     } else {
@@ -1286,7 +1311,7 @@
 
   // Гарантоване збереження при закритті вкладки, згортанні або виході з Telegram Mini App
   function persistOnLeave() {
-    if (cachedStats) saveStats(cachedStats);
+    // Статистика вже зберігається після кожної відповіді
     if (activeSession) saveActiveSession(activeSession);
   }
 

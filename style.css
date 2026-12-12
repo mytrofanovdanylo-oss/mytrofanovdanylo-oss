@@ -613,3 +613,55 @@ html[data-theme="white-purple"] {
   padding: 6px;
   font-size: 14px;
 }
+
+/* Додаткові теми */
+html[data-theme="mint"] {
+  --bg: #eefaf6; --card: #ffffff; --text: #0f3d33; --muted: #52766d;
+  --accent: #0f766e; --accent-text: #ffffff; --border: #bfe8dc;
+  color-scheme: light;
+}
+html[data-theme="sakura"] {
+  --bg: #fdf1f3; --card: #fffbfc; --text: #3f2430; --muted: #85606c;
+  --accent: #b83b63; --accent-text: #ffffff; --border: #f3cdd8;
+  color-scheme: light;
+}
+html[data-theme="peach"] {
+  --bg: #fff3ea; --card: #ffffff; --text: #43261a; --muted: #82645a;
+  --accent: #c2451e; --accent-text: #ffffff; --border: #f8d3bd;
+  color-scheme: light;
+}
+html[data-theme="coffee"] {
+  --bg: #efe6dc; --card: #faf5ef; --text: #33251c; --muted: #75614f;
+  --accent: #7a4a2b; --accent-text: #ffffff; --border: #d8c7b5;
+  color-scheme: light;
+}
+html[data-theme="ocean"] {
+  --bg: #08202e; --card: #0f3042; --text: #e6f6fb; --muted: #93b9c9;
+  --accent: #38bdf8; --accent-text: #06202e; --border: #1f4a62;
+  --ok: #4ade80; --err: #f87171;
+  color-scheme: dark;
+}
+html[data-theme="forest"] {
+  --bg: #0f1f17; --card: #183024; --text: #ecf5ee; --muted: #9bb8a5;
+  --accent: #86d993; --accent-text: #0c2014; --border: #2c4b39;
+  --ok: #4ade80; --err: #f87171;
+  color-scheme: dark;
+}
+html[data-theme="lavender-night"] {
+  --bg: #17132b; --card: #241e3f; --text: #f0edff; --muted: #aaa2cc;
+  --accent: #b7a4ff; --accent-text: #1b1436; --border: #3a3160;
+  --ok: #4ade80; --err: #f87171;
+  color-scheme: dark;
+}
+html[data-theme="amoled"] {
+  --bg: #000000; --card: #101010; --text: #f2f2f2; --muted: #9a9a9a;
+  --accent: #ffb454; --accent-text: #1c1000; --border: #2a2a2a;
+  --ok: #4ade80; --err: #f87171;
+  color-scheme: dark;
+}
+html[data-theme="cherry"] {
+  --bg: #210d14; --card: #33141f; --text: #fdeef2; --muted: #cc9aa8;
+  --accent: #ff7a93; --accent-text: #2b0710; --border: #532534;
+  --ok: #4ade80; --err: #f87171;
+  color-scheme: dark;
+}
