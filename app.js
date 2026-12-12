@@ -521,6 +521,9 @@
     { id: "panda", name: "Панда", swatch: "radial-gradient(circle at 32% 50%, #111 5px, transparent 6px), radial-gradient(circle at 68% 50%, #111 5px, transparent 6px), #ffffff" },
     { id: "zebra", name: "Зебра", swatch: "repeating-linear-gradient(65deg, #111 0 5px, #fff 5px 11px)" },
     { id: "tiger", name: "Тигрова", swatch: "repeating-linear-gradient(65deg, #24130a 0 4px, #f08a1d 4px 11px)" },
+    { id: "pink-leopard", name: "Темно-рожевий леопард", swatch: "radial-gradient(circle at 30% 40%, #0d0308 3px, transparent 4px), radial-gradient(circle at 70% 65%, #0d0308 3px, transparent 4px), #c9306f" },
+    { id: "remielle", name: "Remielle", swatch: "linear-gradient(90deg, #fffdfd 35%, #e9779f 35% 68%, #231a2c 68%)" },
+    { id: "tequila", name: "Tequila Sunrise", swatch: "linear-gradient(180deg, #ffd84d, #ff7a2b 55%, #c81f3c)" },
   ];
   const THEME_KEY = `krok1_pharmacy_theme_${playerId}`;
   let currentTheme = "auto";
