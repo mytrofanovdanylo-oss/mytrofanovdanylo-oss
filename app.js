@@ -517,6 +517,7 @@
     { id: "lavender-night", name: "Лавандова ніч", swatch: "linear-gradient(90deg, #241e3f 50%, #b7a4ff 50%)" },
     { id: "amoled", name: "Опівнічна (AMOLED)", swatch: "linear-gradient(90deg, #000000 50%, #ffb454 50%)" },
     { id: "cherry", name: "Вишнева", swatch: "linear-gradient(90deg, #33141f 50%, #ff7a93 50%)" },
+    { id: "leopard", name: "Леопардова", swatch: "radial-gradient(circle at 30% 40%, #2b1a0e 3px, transparent 4px), radial-gradient(circle at 70% 65%, #2b1a0e 3px, transparent 4px), #d99a45" },
   ];
   const THEME_KEY = `krok1_pharmacy_theme_${playerId}`;
   let currentTheme = "auto";
