@@ -518,6 +518,9 @@
     { id: "amoled", name: "Опівнічна (AMOLED)", swatch: "linear-gradient(90deg, #000000 50%, #ffb454 50%)" },
     { id: "cherry", name: "Вишнева", swatch: "linear-gradient(90deg, #33141f 50%, #ff7a93 50%)" },
     { id: "leopard", name: "Леопардова", swatch: "radial-gradient(circle at 30% 40%, #2b1a0e 3px, transparent 4px), radial-gradient(circle at 70% 65%, #2b1a0e 3px, transparent 4px), #d99a45" },
+    { id: "panda", name: "Панда", swatch: "radial-gradient(circle at 32% 50%, #111 5px, transparent 6px), radial-gradient(circle at 68% 50%, #111 5px, transparent 6px), #ffffff" },
+    { id: "zebra", name: "Зебра", swatch: "repeating-linear-gradient(65deg, #111 0 5px, #fff 5px 11px)" },
+    { id: "tiger", name: "Тигрова", swatch: "repeating-linear-gradient(65deg, #24130a 0 4px, #f08a1d 4px 11px)" },
   ];
   const THEME_KEY = `krok1_pharmacy_theme_${playerId}`;
   let currentTheme = "auto";
