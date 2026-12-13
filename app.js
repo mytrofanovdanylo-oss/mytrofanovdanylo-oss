@@ -515,7 +515,7 @@
     { id: "ocean", name: "Океан", swatch: "linear-gradient(90deg, #0f3042 50%, #38bdf8 50%)" },
     { id: "forest", name: "Лісова", swatch: "linear-gradient(90deg, #183024 50%, #86d993 50%)" },
     { id: "lavender-night", name: "Лавандова ніч", swatch: "linear-gradient(90deg, #241e3f 50%, #b7a4ff 50%)" },
-    { id: "amoled", name: "Опівнічна (AMOLED)", swatch: "linear-gradient(90deg, #000000 50%, #ffb454 50%)" },
+    { id: "amoled", name: "Опівнічна", swatch: "linear-gradient(90deg, #000000 50%, #ffb454 50%)" },
     { id: "cherry", name: "Вишнева", swatch: "linear-gradient(90deg, #33141f 50%, #ff7a93 50%)" },
     { id: "leopard", name: "Леопардова", swatch: "radial-gradient(circle at 30% 40%, #2b1a0e 3px, transparent 4px), radial-gradient(circle at 70% 65%, #2b1a0e 3px, transparent 4px), #d99a45" },
     { id: "panda", name: "Панда", swatch: "radial-gradient(circle at 32% 50%, #111 5px, transparent 6px), radial-gradient(circle at 68% 50%, #111 5px, transparent 6px), #ffffff" },
@@ -523,7 +523,7 @@
     { id: "tiger", name: "Тигрова", swatch: "repeating-linear-gradient(65deg, #24130a 0 4px, #f08a1d 4px 11px)" },
     { id: "pink-leopard", name: "Темно-рожевий леопард", swatch: "radial-gradient(circle at 30% 40%, #0d0308 3px, transparent 4px), radial-gradient(circle at 70% 65%, #0d0308 3px, transparent 4px), #c9306f" },
     { id: "remielle", name: "Remielle", swatch: "linear-gradient(90deg, #fffdfd 35%, #e9779f 35% 68%, #231a2c 68%)" },
-    { id: "tequila", name: "Tequila Sunrise", swatch: "linear-gradient(180deg, #ffd84d, #ff7a2b 55%, #c81f3c)" },
+    { id: "remielle-dark", name: "Remielle темна", swatch: "linear-gradient(90deg, #1c1522 50%, #ff5c9a 50%)" },
   ];
   const THEME_KEY = `krok1_pharmacy_theme_${playerId}`;
   let currentTheme = "auto";
@@ -711,28 +711,27 @@
       ${historyHtml}
 
       <section class="card">
-        <strong>🎨 Тема оформлення</strong>
-        <div class="theme-grid">
-          ${THEMES.map(
-            (t) => `
-            <button class="theme-btn ${t.id === currentTheme ? "active" : ""}" data-theme-id="${t.id}" type="button" aria-pressed="${t.id === currentTheme}">
-              <span class="theme-swatch" style="background: ${t.swatch}"></span>
-              ${escapeHtml(t.name)}
-            </button>`
-          ).join("")}
+        <label for="theme-select"><strong>🎨 Тема оформлення</strong></label>
+        <div class="theme-picker">
+          <span class="theme-swatch" id="theme-preview"></span>
+          <select class="theme-select" id="theme-select">
+            ${THEMES.map(
+              (t) => `<option value="${t.id}" ${t.id === currentTheme ? "selected" : ""}>${escapeHtml(t.name)}</option>`
+            ).join("")}
+          </select>
         </div>
       </section>
     `;
 
-    document.querySelectorAll(".theme-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        setTheme(btn.dataset.themeId);
-        document.querySelectorAll(".theme-btn").forEach((b) => {
-          const on = b === btn;
-          b.classList.toggle("active", on);
-          b.setAttribute("aria-pressed", String(on));
-        });
-      });
+    const themeSelect = document.getElementById("theme-select");
+    const showPreview = () => {
+      const theme = THEMES.find((t) => t.id === themeSelect.value);
+      document.getElementById("theme-preview").style.background = theme.swatch;
+    };
+    showPreview();
+    themeSelect.addEventListener("change", () => {
+      setTheme(themeSelect.value);
+      showPreview();
     });
 
     document.getElementById("btn-start-all")?.addEventListener("click", () => {
