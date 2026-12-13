@@ -548,29 +548,6 @@ html[data-theme="white-purple"] {
 }
 
 /* Вибір теми на головній */
-.theme-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-top: 10px;
-}
-.theme-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 6px;
-  font-size: 12px;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  cursor: pointer;
-}
-.theme-btn.active {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent);
-}
 .theme-swatch {
   width: 44px;
   height: 22px;
@@ -733,15 +710,24 @@ html[data-theme="remielle"] body {
   background-attachment: fixed;
 }
 
-/* Tequila Sunrise */
-html[data-theme="tequila"] {
-  --bg: #ffb03a; --card: #fff8ec; --text: #3a1208; --muted: #7a3a1c;
-  --accent: #b8251b; --accent-text: #ffffff; --border: #f0a15a;
-  color-scheme: light;
+
+/* Remielle темна */
+html[data-theme="remielle-dark"] {
+  --bg: #0e0a12; --card: #1c1522; --text: #f6eef6; --muted: #b7a6bd;
+  --accent: #ff5c9a; --accent-text: #22040f; --border: #4a2c47;
+  --ok: #4ade80; --err: #ff8a80;
+  color-scheme: dark;
 }
-html[data-theme="tequila"] body {
-  background-image: linear-gradient(180deg, #ffd84d 0%, #ffab2e 40%, #ff6a2b 70%, #d9263e 100%);
+html[data-theme="remielle-dark"] body {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22130%22%20height%3D%22130%22%3E%3Cg%20fill%3D%22%23ff5c9a%22%20opacity%3D%22.3%22%3E%3Cpath%20d%3D%22M30%2014Q33%2029%2046%2032Q33%2035%2030%2050Q27%2035%2014%2032Q27%2029%2030%2014Z%22/%3E%3Cpath%20d%3D%22M98%2076Q100%2086%20108%2088Q100%2090%2098%20100Q96%2090%2088%2088Q96%2086%2098%2076Z%22/%3E%3Ccircle%20cx%3D%2292%22%20cy%3D%2226%22%20r%3D%222.5%22/%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%22104%22%20r%3D%223%22/%3E%3C/g%3E%3C/svg%3E"), linear-gradient(160deg, #2a0f22 0%, #0e0a12 45%, #15121f 100%);
   background-attachment: fixed;
 }
-html[data-theme="tequila"] body { --muted: #3a1208; }
-html[data-theme="tequila"] .card, html[data-theme="tequila"] .subject-card { --muted: #7a3a1c; }
+
+/* Спадний список тем */
+.theme-picker { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.theme-picker .theme-swatch { flex: none; }
+.theme-select {
+  flex: 1; min-width: 0; padding: 10px; font: inherit; font-size: 16px;
+  color: var(--text); background: var(--bg);
+  border: 1px solid var(--border); border-radius: 12px;
+}
