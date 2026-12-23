@@ -261,56 +261,69 @@
     biokhimiya: 12,
   };
 
+  // --- Питання останньої завершеної симуляції: у наступній вони не повторюються ---
+  const LAST_SIM_KEY = `krok1_pharmacy_last_sim_${playerId}`;
+  const LAST_SIM_CLOUD_KEY = "krok1_last_sim";
+
+  function readLastSim() {
+    try {
+      return JSON.parse(localStorage.getItem(LAST_SIM_KEY)) || { at: 0, ids: {} };
+    } catch {
+      return { at: 0, ids: {} };
+    }
+  }
+
+  // Зберігає лише останню симуляцію, тому питання позаминулої знову можуть випадати
+  function saveLastSim(questionIds) {
+    const ids = {}; // предмет -> номери питань (компактно, щоб вміститися в CloudStorage)
+    questionIds.forEach((cid) => {
+      const [subj, id] = cid.split("::");
+      (ids[subj] ||= []).push(id);
+    });
+    const json = JSON.stringify({ at: Date.now(), ids });
+    try {
+      localStorage.setItem(LAST_SIM_KEY, json);
+    } catch (e) {
+      console.warn("Помилка запису в localStorage:", e);
+    }
+    try {
+      tg?.CloudStorage?.setItem(LAST_SIM_CLOUD_KEY, json);
+    } catch (e) {
+      console.warn("Помилка запису в Telegram CloudStorage:", e);
+    }
+  }
+
+  // Переносить список з іншого пристрою, якщо там симуляцію завершено пізніше
+  function syncLastSimFromCloud() {
+    try {
+      tg?.CloudStorage?.getItem(LAST_SIM_CLOUD_KEY, (err, value) => {
+        if (err || !value) return;
+        try {
+          if (JSON.parse(value).at > readLastSim().at) localStorage.setItem(LAST_SIM_KEY, value);
+        } catch {
+          // Ігноруємо пошкоджені дані
+        }
+      });
+    } catch {
+      // CloudStorage недоступний у старих клієнтах
+    }
+  }
+
   // Випадково добирає потрібну кількість питань з кожного предмета та перемішує їх.
   // Повертає null, якщо в базі бракує питань хоча б з одного предмета.
-  // Питання останньої завершеної симуляції (короткі хеші), щоб наступна їх не повторювала.
-  // Зберігається лише одна, остання симуляція: у третій можуть знову трапитись питання з першої.
-  const SIM_LAST_KEY = `krok1_pharmacy_sim_last_${playerId}`;
-
-  function hashKey(str) {
-    let h = 2166136261;
-    for (let i = 0; i < str.length; i++) {
-      h ^= str.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    return (h >>> 0).toString(36);
-  }
-
-  function loadLastSimulation() {
-    try {
-      const arr = JSON.parse(localStorage.getItem(SIM_LAST_KEY) || "[]");
-      return new Set(Array.isArray(arr) ? arr : []);
-    } catch {
-      return new Set();
-    }
-  }
-
-  function saveLastSimulation(questionIds) {
-    try {
-      const hashes = questionIds
-        .map(findQuestionByCompositeId)
-        .filter(Boolean)
-        .map((q) => hashKey(getQuestionKey(q)));
-      localStorage.setItem(SIM_LAST_KEY, JSON.stringify(hashes));
-    } catch {
-      // сховище недоступне — наступна симуляція просто не матиме обмежень
-    }
-  }
-
   function buildSimulationQuestions() {
     const picked = [];
-    const seen = new Set();
-    const recent = loadLastSimulation();
+    // Ключі (а не номери) відсіюють і однакові питання під різними номерами
+    const seen = new Set(
+      Object.entries(readLastSim().ids)
+        .flatMap(([subj, ids]) => ids.map((id) => findQuestionByCompositeId(`${subj}::${id}`)))
+        .filter(Boolean)
+        .map(getQuestionKey)
+    );
     for (const [key, percent] of Object.entries(SIM_DISTRIBUTION)) {
       const need = (SIM_TOTAL * percent) / 100;
       const pool = ALL_QUESTIONS.filter((q) => q.subjectKey === key);
-      const fresh = pool.filter((q) => !recent.has(hashKey(getQuestionKey(q))));
-      let chosen = takeUnique(shuffle(fresh), need, seen);
-      // Якщо нових питань з предмета бракує — добираємо з попередньої симуляції
-      if (chosen.length < need) {
-        const old = pool.filter((q) => recent.has(hashKey(getQuestionKey(q))));
-        chosen = chosen.concat(takeUnique(shuffle(old), need - chosen.length, seen));
-      }
+      const chosen = takeUnique(shuffle(pool), need, seen);
       if (chosen.length < need) return null;
       picked.push(...chosen);
     }
@@ -1019,19 +1032,28 @@
 
     const reveal = session.showAnswers !== false;
     const isCorrect = chosen === q.correct;
+    const counted = compositeId in session.results; // відповідь уже змінюють
     session.answers[compositeId] = chosen;
     delete session.pending[compositeId];
-    session.results[compositeId] = isCorrect;
-    session.order.push(compositeId);
 
-    // Кожне питання враховується у статистиці один раз
+    // Кожне питання враховується у статистиці один раз.
+    // З показом відповідей зараховується перша спроба, без показу — останній вибір.
     const stats = loadStatsSync();
     const st = (stats.bySubject[q.subjectId] ||= { answered: 0, correct: 0 });
-    stats.totalAnswered += 1;
-    st.answered += 1;
-    if (isCorrect) {
-      stats.totalCorrect += 1;
-      st.correct = Math.min(st.answered, st.correct + 1);
+    if (!counted) {
+      session.results[compositeId] = isCorrect;
+      session.order.push(compositeId);
+      stats.totalAnswered += 1;
+      st.answered += 1;
+      if (isCorrect) {
+        stats.totalCorrect += 1;
+        st.correct = Math.min(st.answered, st.correct + 1);
+      }
+    } else if (!reveal && session.results[compositeId] !== isCorrect) {
+      session.results[compositeId] = isCorrect;
+      const delta = isCorrect ? 1 : -1;
+      stats.totalCorrect = Math.max(0, stats.totalCorrect + delta);
+      st.correct = Math.max(0, Math.min(st.answered, st.correct + delta));
     }
 
     session.score = session.legacyScore + Object.values(session.results).filter(Boolean).length;
@@ -1044,30 +1066,12 @@
     renderQuestion();
   }
 
-  // Скасовує підтверджену відповідь: прибирає її зі статистики й дозволяє обрати та підтвердити іншу
-  function changeAnswer(compositeId, q) {
+  // Скасовує підтвердження, щоб можна було обрати інший варіант
+  function changeAnswer(compositeId) {
     const session = activeSession;
-    const old = session.answers[compositeId];
-    if (old === undefined || session.locked.includes(compositeId)) return;
-    const wasCorrect = session.results[compositeId] === true;
-
+    if (!(compositeId in session.answers)) return;
+    session.pending[compositeId] = session.answers[compositeId];
     delete session.answers[compositeId];
-    delete session.results[compositeId];
-    session.order = session.order.filter((cid) => cid !== compositeId);
-    session.pending[compositeId] = old;
-
-    const stats = loadStatsSync();
-    const st = (stats.bySubject[q.subjectId] ||= { answered: 0, correct: 0 });
-    stats.totalAnswered = Math.max(0, (stats.totalAnswered || 0) - 1);
-    st.answered = Math.max(0, st.answered - 1);
-    if (wasCorrect) {
-      stats.totalCorrect = Math.max(0, (stats.totalCorrect || 0) - 1);
-      st.correct = Math.max(0, st.correct - 1);
-    }
-    saveStats(stats);
-
-    session.score = session.legacyScore + Object.values(session.results).filter(Boolean).length;
-    session.streak = getStreaks(session).current;
     saveActiveSession(session);
     renderQuestion();
   }
@@ -1157,13 +1161,19 @@
         </button>
       </div>`;
 
-    const canChange = confirmedKey !== undefined && !isLocked;
-    const changeHtml = canChange
-      ? `<div class="quiz-nav"><button id="btn-change" class="btn btn-secondary" type="button">✏️ Змінити відповідь</button></div>`
-      : "";
+    const changeHtml =
+      confirmedKey !== undefined
+        ? `<div class="quiz-nav answer-note">
+             <button id="btn-change" class="btn btn-secondary" type="button">✏️ Змінити відповідь</button>
+           </div>`
+        : "";
+
+    const firstTryHtml =
+      reveal && !isAnswered && compositeId in activeSession.results
+        ? `<p class="muted answer-note">У балах зараховано вашу першу відповідь.</p>`
+        : "";
 
     const navHtml = `
-      ${changeHtml}
       <div class="quiz-nav">
         <button id="btn-prev" class="btn btn-secondary" type="button" ${step === 1 ? "disabled" : ""}>
           ← Попереднє
@@ -1192,7 +1202,7 @@
       </section>
 
       ${expHtml}
-      ${isAnswered ? navHtml : confirmHtml}
+      ${isAnswered ? changeHtml + navHtml : firstTryHtml + confirmHtml}
     `;
 
     document.getElementById("btn-exit-save")?.addEventListener("click", () => {
@@ -1206,7 +1216,8 @@
     });
 
     document.getElementById("btn-confirm")?.addEventListener("click", () => confirmAnswer(compositeId, q));
-    document.getElementById("btn-change")?.addEventListener("click", () => changeAnswer(compositeId, q));
+
+    document.getElementById("btn-change")?.addEventListener("click", () => changeAnswer(compositeId));
 
     document.getElementById("btn-prev")?.addEventListener("click", () => {
       if (activeSession.currentIndex > 0) goToQuestion(activeSession.currentIndex - 1);
@@ -1305,8 +1316,7 @@
     const finishedSubject = activeSession.subjectId;
     const finishedShowAnswers = activeSession.showAnswers !== false;
 
-    if (finishedMode === SIM_MODE) saveLastSimulation(activeSession.questionIds);
-
+    if (finishedMode === SIM_MODE) saveLastSim(activeSession.questionIds);
     clearSession(getSlot(finishedMode, finishedSubject));
     activeSession = null;
 
@@ -1419,5 +1429,6 @@
     }
   });
 
+  syncLastSimFromCloud();
   renderHome();
 })();
